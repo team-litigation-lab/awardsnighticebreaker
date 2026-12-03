@@ -42,7 +42,7 @@ export default {
 async function steady(fn) {
   for (let i = 0; ; i++) {
     try { return await fn(); }
-    catch (e) { if ((e && e.code) || i >= 3) throw e; await new Promise(r => setTimeout(r, 40 + Math.random() * 120 * (i + 1))); }
+    catch (e) { if ((e && e.code) || i >= 5) throw e; await new Promise(r => setTimeout(r, 30 + Math.random() * 90 * (i + 1))); }
   }
 }
 async function body(request) {
@@ -179,6 +179,25 @@ async function act(db, m, env) {
   const uid = await identify(db, m);
   const needHost = async () => { if (!(await isHost(db, m.pin, env))) fail("forbidden", "Only the host can do that."); };
   switch (m.op) {
+    case "newCard": {
+      // A fresh card for the next round, only before its first draw; never the same number again right away.
+      const game = await getGame(db);
+      if (game.called.length) fail("locked", "New cards are handed out before the first draw of a round.");
+      const mine = await db.prepare("SELECT no, name FROM cards WHERE owner = ?").bind(uid).first();
+      if (!mine) fail("invalid_argument", "Register for a card first.");
+      let no = null;
+      for (let t = 0; !no && t < 8; t++) {
+        const pick = await db.prepare(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < ${MAX_CARDS})
+          SELECT x FROM n WHERE x NOT IN (SELECT no FROM cards) ORDER BY random() LIMIT 1`).first();
+        if (!pick) fail("full", "No spare cards left right now. Keep your current one!");
+        await db.prepare("INSERT INTO cards(no, owner, name, at) VALUES (?, ?, ?, ?) ON CONFLICT(no) DO NOTHING").bind(pick.x, uid, mine.name, Date.now()).run();
+        const own = await db.prepare("SELECT owner FROM cards WHERE no = ?").bind(pick.x).first();
+        if (own && own.owner === uid) no = pick.x;
+      }
+      if (!no) fail("busy", "Lots of guests are swapping right now. Tap again.");
+      // claim the new number: that deletes this guest's old card and resets their player record
+      return act(db, { ...m, op: "claim", no, name: mine.name }, env);
+    }
     case "join": {
       // Register by name: the server picks a free card itself, so 150 people joining at once never collide.
       const name = str(m.name, 40);

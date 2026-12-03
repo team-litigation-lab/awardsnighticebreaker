@@ -419,6 +419,25 @@ body.screenmode .mast,body.screenmode footer,body.screenmode .lights{display:non
 .recap-list.two li.new .t{font-size:14px}
 .p-called .recap{height:100%}
 .p-called .recap h3{font-size:14px;margin-bottom:8px}
+/* Bingo alert on the Host Stage: flashes until every claim is confirmed or turned down */
+.claimalert{margin:0 0 14px;border-radius:16px;padding:12px 16px;border:2px solid var(--gold-hi);
+  background:linear-gradient(90deg,rgba(200,55,74,.55),rgba(217,180,90,.35),rgba(200,55,74,.55));background-size:200% 100%;
+  animation:alertglow 1.2s ease-in-out infinite, alertslide 3s linear infinite}
+@keyframes alertglow{50%{box-shadow:0 0 28px rgba(244,221,155,.75);border-color:#fff}}
+@keyframes alertslide{to{background-position:200% 0}}
+.claimalert .ah{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-family:var(--f-display);font-weight:900;font-size:clamp(20px,2.6vw,30px);color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.claimalert .ah small{font-family:var(--f-head);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-hi)}
+.claimalert .ah svg{width:28px;height:28px}
+.claimalert .arow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(21,9,35,.7);border:1px solid var(--line-hi)}
+.claimalert .arow .nm{font-weight:800;font-size:16px}
+.claimalert .arow .row{margin-left:auto;gap:8px}
+.claimalert .arow .btn{padding:7px 12px;font-size:12px}
+.soundhint{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;
+  background:var(--berry);color:#fff;font-family:var(--f-head);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;padding:10px 18px;border-radius:999px;
+  box-shadow:0 0 0 3px rgba(244,221,155,.6),0 8px 24px rgba(0,0,0,.4);animation:alertglow 1.2s ease-in-out infinite;cursor:pointer}
+.soundhint svg{width:18px;height:18px}
+.navbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--berry);color:#fff;font-family:var(--f-body);font-size:12px;font-weight:800;letter-spacing:0;animation:alertglow 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.claimalert,.navbadge{animation:none}}
 /* Host Stage: the draw panel and the recap board side by side */
 .hosttop{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:900px){ .hosttop{grid-template-columns:minmax(0,1fr) minmax(280px,380px)} }
@@ -645,6 +664,7 @@ footer small{display:block;font-family:var(--f-head);font-size:11px;letter-spaci
 </div>
 
 <div class="toast" id="toast" hidden role="status"></div>
+<div class="soundhint" id="soundHint" hidden role="status"><i data-lucide="volume-2"></i>Click once anywhere to turn on sound</div>
 
 <script>
 /* ---------- Content ---------- */
@@ -805,9 +825,27 @@ function nextPattern(g){ const cur = g.pattern||"line", used = new Set(g.used||[
 const S = { mode:"loading", uid:null, host:false, myName:"",
   game:{round:1,called:[],winners:[],deck:DEFAULT_DECK,pattern:"line",used:["line"]}, cards:{}, players:{}, me:null, cardsLoaded:false };
 let B = null, seenWinners = -1, lastCalled = -1, heardCalls = -1;
-let bellsOn = false; try { bellsOn = localStorage.getItem("bells")==="1"; } catch(e){}
+/* Sound is on by default (the Bells button mutes it, and the choice is remembered on this device). */
+let bellsOn = true; try { bellsOn = localStorage.getItem("bells") !== "0"; } catch(e){}
 let actx = null;
 function audio(){ if (!actx) { const A = window.AudioContext||window.webkitAudioContext; if (!A) return null; actx = new A(); } if (actx.state==="suspended") actx.resume(); return actx; }
+/* Browsers allow sound only after the first click, tap or key press on the page: unlock it then, automatically.
+   Until then, the shared screens (Draw Screen, big screen) show a small "click once" reminder. */
+const soundLive = () => !!(actx && actx.state === "running");
+function unlockSound(){
+  if (!bellsOn) return;
+  const ac = audio(); if (!ac) return;
+  const done = () => { updateSoundHint(); };
+  if (ac.state === "running") done(); else ac.resume().then(done).catch(()=>{});
+  // a silent blip makes iOS Safari treat the audio as started by the tap
+  try { const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .01); } catch(e){}
+}
+["pointerdown","keydown","touchend"].forEach(ev => document.addEventListener(ev, unlockSound, {capture:true, passive:true}));
+function updateSoundHint(){
+  const h = document.getElementById("soundHint"); if (!h) return;
+  const v = location.hash.slice(1);
+  h.hidden = !(bellsOn && !soundLive() && (v==="draws" || v==="screen"));
+}
 function tone(ac, f, t0, dur, type, vol, out){ const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.value=f;
   g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol,t0+.01); g.gain.exponentialRampToValueAtTime(.0001,t0+dur); o.connect(g).connect(out||ac.destination); o.start(t0); o.stop(t0+dur+.05); }
 /* A struck bell: a few inharmonic partials that ring out, like a real handbell */
@@ -821,13 +859,25 @@ function sleigh(ac, out, t, dur, vol){
   for (let k=0; k<dur*38; k++){ const at = t + k/38 + Math.random()*.012, shake = .55 + .45*Math.abs(Math.sin(k/38*Math.PI*4));
     tone(ac, 4200+Math.random()*3200, at, .05+Math.random()*.04, "triangle", vol*shake, out); }
 }
-function bus(ac){ const g=ac.createGain(); g.gain.value=.9; const c=ac.createDynamicsCompressor(); g.connect(c).connect(ac.destination); return g; }
-/* Each new draw: a sleigh-bell shake, a rising bell flourish and a ringing chord (about 3 seconds) */
-function chime(){ if (!bellsOn) return; const ac = audio(); if (!ac) return; const t = ac.currentTime + .03, out = bus(ac);
-  sleigh(ac, out, t, 1.2, .045);
-  [1046.5,1318.5,1568,2093,1568,2093,2637].forEach((f,i)=>bell(ac, out, f, t+.25+i*.13, 1.4, .13));
-  [1046.5,1318.5,1568,2093].forEach(f=>bell(ac, out, f, t+1.25, 2.2, .085));
-  sleigh(ac, out, t+1.25, .9, .03);
+/* Every sound goes through a compressor and a make-up gain: loud and full, but limited so it never distorts */
+function bus(ac){
+  const g = ac.createGain(); g.gain.value = 1.35;
+  const c = ac.createDynamicsCompressor(); c.threshold.value = -18; c.knee.value = 8; c.ratio.value = 8; c.attack.value = .002; c.release.value = .25;
+  const up = ac.createGain(); up.gain.value = 1.9;
+  const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0; lim.release.value = .1;
+  const out = ac.createGain(); out.gain.value = .88;   // headroom after the limiter: loud, never clipped
+  g.connect(c).connect(up).connect(lim).connect(out).connect(ac.destination); return g;
+}
+/* Each new draw: sleigh bells, the opening of "Deck the Halls" (traditional, public domain) on bells,
+   a bass line and a big ringing chord (about 3.5 seconds) */
+function chime(){ if (!bellsOn) return; const ac = audio(); if (!ac) return; const t = ac.currentTime + .03, out = bus(ac), b = .2;
+  sleigh(ac, out, t, 3.2, .09);
+  // Deck the halls with boughs of holly: G F E D C D E C
+  const tune = [[784,1.5],[698.5,.5],[659.3,1],[587.3,1],[523.3,1],[587.3,1],[659.3,1],[523.3,1]];
+  let at = t + .15;
+  tune.forEach(([f,n])=>{ tone(ac,f*2,at,n*b*1.4,"triangle",.24,out); bell(ac,out,f*2,at,1.1,.2); tone(ac,f,at,n*b*1.2,"sine",.12,out); at += n*b; });
+  [[130.8,0],[196,2],[174.6,4],[130.8,6]].forEach(([f,beat])=>tone(ac,f,t+.15+beat*b,b*2.2,"sine",.22,out));
+  [1046.5,1318.5,1568,2093,2637].forEach(f=>{ bell(ac,out,f,at+.02,2.4,.16); tone(ac,f/2,at+.02,1.8,"triangle",.07,out); });
 }
 /* A confirmed Bingo winner: the Jingle Bells chorus (1857, public domain) with sleigh bells, bass and a final chord (about 9 seconds) */
 function fanfare(){ if (!bellsOn) return; const ac = audio(); if (!ac) return; const t0 = ac.currentTime + .05, out = bus(ac), b = .19;
@@ -836,12 +886,12 @@ function fanfare(){ if (!bellsOn) return; const ac = audio(); if (!ac) return; c
   const tune = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],
                 [F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[E,1],[D,1],[D,1],[E,1],[D,2],[G,2]];
   let t = t0;
-  tune.forEach(([f,n])=>{ tone(ac,f,t,Math.max(.25,n*b*1.1),"triangle",.12,out); tone(ac,f*2,t,n*b*.8,"sine",.035,out); bell(ac,out,f*2,t,.6,.03); t += n*b; });
+  tune.forEach(([f,n])=>{ tone(ac,f,t,Math.max(.25,n*b*1.1),"triangle",.26,out); tone(ac,f*2,t,n*b*.8,"sine",.08,out); bell(ac,out,f*2,t,.7,.09); t += n*b; });
   const end = t;
-  [[130.8,0],[196,4],[130.8,8],[196,12],[174.6,16],[130.8,20],[146.8,24],[196,28]].forEach(([f,beat])=>tone(ac,f,t0+beat*b,b*3.5,"sine",.09,out));
-  sleigh(ac, out, t0, end-t0+.2, .028);
-  [523.3,659.3,784,1046.5,1568].forEach(f=>{ tone(ac,f,end+.05,2.2,"triangle",.07,out); bell(ac,out,f*2,end+.05,2.4,.05); });
-  sleigh(ac, out, end, 1.6, .045);
+  [[130.8,0],[196,4],[130.8,8],[196,12],[174.6,16],[130.8,20],[146.8,24],[196,28]].forEach(([f,beat])=>tone(ac,f,t0+beat*b,b*3.5,"sine",.2,out));
+  sleigh(ac, out, t0, end-t0+.2, .07);
+  [523.3,659.3,784,1046.5,1568].forEach(f=>{ tone(ac,f,end+.05,2.4,"triangle",.14,out); bell(ac,out,f*2,end+.05,2.6,.12); });
+  sleigh(ac, out, end, 1.8, .1);
 }
 
 /* Called squares mark themselves: a square counts as soon as its VA moment is called this round,
@@ -867,11 +917,13 @@ function renderNav(v){
   const tabs = [myCard() ? ["card","My Card"] : ["join","Get My Card"]];
   if (S.host) tabs.push(["host","Host Stage"]);
   else if (S.mode==="cloud") tabs.push(["host","Host sign-in"]);   // locked: opens the PIN screen
+  const waiting = S.host ? openClaims().length : 0;
+  document.title = waiting ? `(${waiting}) BINGO! · VA Life Bingo` : "VA Life Bingo";
   tabs.splice(1,0,["shout","Shout-outs"]);
   tabs.push(["rules","How to Play"]);
-  document.getElementById("nav").innerHTML = tabs.map(([k,l])=>`<a href="#${k}"${(k===v || (k==="host" && v==="login"))?' aria-current="page"':""}>${k==="host"&&!S.host?'<i data-lucide="lock" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px"></i>':""}${l}</a>`).join("")
+  document.getElementById("nav").innerHTML = tabs.map(([k,l])=>`<a href="#${k}"${(k===v || (k==="host" && v==="login"))?' aria-current="page"':""}>${k==="host"&&!S.host?'<i data-lucide="lock" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px"></i>':""}${l}${k==="host"&&waiting?`<span class="navbadge" aria-label="${waiting} Bingo claims waiting">${waiting}</span>`:""}</a>`).join("")
     + `<button type="button" class="bells" id="bellsBtn" aria-pressed="${bellsOn}"><i data-lucide="${bellsOn?"bell-ring":"bell-off"}"></i>Bells ${bellsOn?"on":"off"}</button>`;
-  document.getElementById("bellsBtn").onclick = () => { bellsOn = !bellsOn; try{localStorage.setItem("bells", bellsOn?"1":"0")}catch(e){} if (bellsOn) chime(); render(); };
+  document.getElementById("bellsBtn").onclick = () => { bellsOn = !bellsOn; try{localStorage.setItem("bells", bellsOn?"1":"0")}catch(e){} if (bellsOn){ unlockSound(); chime(); } render(); };
 }
 let renderQueued = false;
 function render(){ if (renderQueued) return; renderQueued = true; requestAnimationFrame(()=>{ renderQueued = false; renderNow(); }); }
@@ -888,6 +940,8 @@ function renderNow(){
   if (v==="shout") renderShout();
   if (v==="login") renderLogin();
   if (v==="draws") renderDraws();
+  noticeClaims();
+  updateSoundHint();
   renderScreen(v==="screen");
   document.body.classList.toggle("focus", v==="card" || v==="host");
   document.body.classList.toggle("screenmode", v==="screen" || v==="draws");
@@ -962,7 +1016,8 @@ function renderCard(){
   const target = new Set(pat().sets.flat());
   const hasLine = wins.size>0;
   const b = me.bingo && me.bingo.round===S.game.round ? me.bingo : null;
-  let status = "Called squares mark themselves. Tap BINGO when this round's pattern is complete.";
+  let status = S.game.called.length ? "Called squares mark themselves. Tap BINGO when this round's pattern is complete."
+    : "New round! Keep this card, or tap Get a new card below before the first draw.";
   if (hasLine) status = `You have ${pat().name}! Tap BINGO so the host can check your card.`;
   if (b && !b.status) status = "Bingo sent. The host is checking your card now.";
   if (b && b.status==="confirmed") status = "Confirmed winner! Congratulations.";
@@ -989,10 +1044,11 @@ function renderCard(){
   </div>
   <div class="below">
     <details class="port-only"><summary>Called so far (${S.game.called.length} of ${ITEMS.length})</summary><div class="chips">${calledChips}</div></details>
-    <div class="row" style="justify-content:center;margin-top:14px">${canSwap?`<button class="btn ghost" id="releaseBtn">Give back this card</button>`:`<span class="empty">Cards lock once the host starts calling.</span>`}</div>
+    <div class="row" style="justify-content:center;margin-top:14px">${canSwap?`<button class="btn primary" id="newCardBtn">Get a new card</button><button class="btn ghost" id="releaseBtn">Give back this card</button>`:`<span class="empty">You can get a new card when the host starts a new round, before the first draw.</span>`}</div>
   </div>`;
   el.querySelectorAll("button.cell").forEach(c => c.onclick = () => toggleMark(+c.dataset.p, c));
   document.getElementById("bingoBtn").onclick = callBingo;
+  const nb = document.getElementById("newCardBtn"); if (nb) armButton(nb, "Tap again for a new card", getNewCard);
   const rb = document.getElementById("releaseBtn"); if (rb) armButton(rb, "Tap again to release", async () => { await B.release(me.card, S.uid); toast("Your card was returned. Register again any time."); location.hash="join"; });
 }
 
@@ -1029,13 +1085,37 @@ function renderDraws(){
   ["mousemove","touchstart","keydown"].forEach(e => document.addEventListener(e, () => { if (currentView()==="draws") wake(); }, {passive:true}));
   document.addEventListener("keydown", e => { if (e.key==="Escape" && currentView()==="draws") location.hash = ex.getAttribute("href").slice(1); });
   wake(); })();
+/* Bingo claims the host hasn't confirmed or turned down yet, in the order they arrived */
+function openClaims(){
+  return Object.entries(S.players).filter(([,p])=>p.bingo && p.bingo.round===S.game.round && !p.bingo.status).sort((a,b)=>(a[1].bingo.at||0)-(b[1].bingo.at||0));
+}
+/* a new claim rings an alert on the host's screen (with Bells on) and flashes the page */
+let seenClaims = null;
+function noticeClaims(){
+  if (!S.host) return;
+  const ids = openClaims().map(([id,p]) => id + ":" + p.bingo.at);
+  const fresh = seenClaims ? ids.filter(k => !seenClaims.has(k)) : [];
+  seenClaims = new Set(ids);
+  if (fresh.length){ claimAlert(); toast(fresh.length===1 ? "BINGO called! Check the claim at the top of the Host Stage." : `${fresh.length} new Bingo claims!`); }
+}
+function claimAlert(){ if (!bellsOn) return; const ac = audio(); if (!ac) return; const t = ac.currentTime + .03, out = bus(ac);
+  for (let r=0;r<3;r++) [1568,2093,2637].forEach((f,i)=>bell(ac, out, f, t + r*.42 + i*.09, 1, .3));
+  sleigh(ac, out, t, 1.5, .1);
+}
 let raffleSpin = null, drawLock = 0;
 function renderHost(){
   const g = S.game, last = g.called[g.called.length-1], el = document.getElementById("v-host");
   const claims = Object.entries(S.players).filter(([,p])=>p.bingo && p.bingo.round===g.round && !p.bingo.status).sort((a,b)=>(a[1].bingo.at||0)-(b[1].bingo.at||0));
   const guests = Object.entries(S.cards).sort((a,b)=>a[0]-b[0]);
   const remaining = ITEMS.length - g.called.length;
-  el.innerHTML = `<div class="hosttop"><div class="panel stage">
+  const alertHtml = claims.length ? `<div class="claimalert" role="alert">
+      <div class="ah"><i data-lucide="bell-ring"></i>BINGO! <small>${claims.length} ${claims.length===1?"claim":"claims"} waiting · first come, first checked</small></div>
+      ${claims.map(([id,p],ci)=>{ const ok = winsOf(validMarks(p,cardFor(p.card))).length>0;
+        return `<div class="arow"><span class="rank">#${ci+1}</span><span class="nm">${esc(p.name)}</span><span class="tag">Card ${pad(p.card)}</span>
+          <span class="verdict ${ok?"ok":"bad"}">${ok?"Valid "+esc(pat().name):"Pattern not complete"}</span>
+          <div class="row"><button class="btn primary" data-confirm="${esc(id)}">Confirm winner</button><button class="btn ghost" data-dismiss="${esc(id)}">Not yet</button></div></div>`; }).join("")}
+    </div>` : "";
+  el.innerHTML = `${alertHtml}<div class="hosttop"><div class="panel stage">
       <div class="k">Round ${g.round} · ${last===undefined?"Ready":"Now calling"}</div>
       ${ball(last, g.called.length, "xl "+(lastCalled!==g.called.length?"reveal":""))}
       <div class="callt ${lastCalled!==g.called.length?"reveal":""}">${last===undefined?"Press Call next to begin":esc(ITEMS[last][0])}</div>
@@ -1113,6 +1193,18 @@ function callBingo(){
   B.patchMe({marks:S.me.marks, bingo:S.me.bingo, claimRound:S.game.round}).catch(()=>toast("Your Bingo did not reach the host. Try again."));
 }
 
+/* A fresh unique card for the next round (only before its first draw) */
+async function getNewCard(){
+  const old = S.me && S.me.card, name = S.me && S.me.name;
+  if (!old || S.game.called.length) return toast("New cards are handed out before the first draw of a round.");
+  try {
+    let no;
+    if (B.newCard) no = await B.newCard();
+    else { await B.release(old, S.uid); no = await joinGame(name); }
+    S.bingoHinted = null; render(); burst();
+    toast(`Here's your new card: No. ${pad(no)}. Good luck!`);
+  } catch(x){ toast(x && x.code==="full" ? "No spare cards left right now. Keep your current one!" : x && x.message ? x.message : "That did not go through. Try again."); }
+}
 /* Registration: pick a random free card number and claim it; retry if someone beat us to it */
 let joining = false;
 async function joinGame(name){
@@ -1444,6 +1536,7 @@ function cloudBackend(){
     saveGame: g => retry(() => act("saveGame", {game:g})),
     async claim(no, name){ const j = await act("claim", {no, name}); S.me = j.me; S.cards[no] = {owner:S.uid, name}; },
     async join(name){ const j = await act("join", {name}); S.me = j.me; S.cards[j.me.card] = {owner:S.uid, name}; return j.me.card; },
+    async newCard(){ const old = S.me && S.me.card; const j = await act("newCard", {}); if (old) delete S.cards[old]; S.me = j.me; S.cards[j.me.card] = {owner:S.uid, name:j.me.name}; return j.me.card; },
     async release(no, owner){ await retry(() => act("release", {no, owner})); if (owner===S.uid) S.me = null; delete S.cards[no]; render(); },
     patchMe: p => retry(() => act("patchMe", {patch:p})),
     patchPlayer: (id, p) => retry(() => act("patchPlayer", {target:id, patch:p})),
