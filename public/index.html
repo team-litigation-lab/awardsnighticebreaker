@@ -274,7 +274,7 @@ body.focus main{margin-top:max(8px,1.2vh)}
 body.focus #v-host .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1vh,12px);min-height:440px;
   height:calc(100vh - var(--playTop,150px) - 10px);height:calc(100dvh - var(--playTop,150px) - 10px);padding-block:clamp(10px,2vh,24px)}
 body.focus #v-host .stage .ball.xl{width:clamp(84px,17vh,180px);height:clamp(84px,17vh,180px);margin:clamp(14px,2.6vh,28px) auto 0}
-body.focus #v-host .stage .ball.xl svg{width:36%;height:36%}
+body.focus #v-host .stage .ball.xl svg{width:clamp(34px,6.4vh,66px);height:clamp(34px,6.4vh,66px)}
 body.focus #v-host .stage .ball.xl b{font-size:clamp(13px,1.8vh,20px)}
 body.focus #v-host .stage .callt{font-size:clamp(22px,min(4.4vw,5.4vh),58px);margin:0 auto}
 body.focus #v-host .stage .det{font-size:clamp(13px,1.9vh,19px);min-height:0}
@@ -398,6 +398,64 @@ textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(
 
 /* Big screen for a second Meet share: nothing but the shout-out */
 body.screenmode .mast,body.screenmode footer,body.screenmode .lights{display:none}
+/* Recap board: every VA moment called this round, newest first, so nobody misses a Bingo */
+.recap{display:flex;flex-direction:column;min-height:0}
+.recap h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 10px}
+.recap h3 span{font-family:var(--f-body);font-size:13px;letter-spacing:0;text-transform:none;color:var(--muted)}
+.recap-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0}
+.recap-list li{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:10px;border:1px solid var(--line);background:rgba(21,9,35,.45);min-width:0}
+.recap-list li .ball{margin-top:7px}
+.recap-list li .n{font-family:var(--f-head);font-weight:700;color:var(--gold);min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.recap-list li .t{font-weight:700;line-height:1.2;overflow-wrap:anywhere;min-width:0}
+.recap-list li.new{border-color:var(--gold-hi);background:linear-gradient(90deg,rgba(217,180,90,.28),rgba(21,9,35,.45));box-shadow:0 0 14px rgba(244,221,155,.25)}
+.recap-list li.new .t::after{content:"NEW";margin-left:8px;font-family:var(--f-head);font-size:10px;letter-spacing:.14em;background:var(--berry);color:#fff;border-radius:4px;padding:1px 5px;vertical-align:2px}
+.recap .empty{margin:0}
+/* Host Stage: the draw panel and the recap board side by side */
+.hosttop{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){ .hosttop{grid-template-columns:minmax(0,1fr) minmax(280px,380px)} }
+.hosttop .panel{margin:0}
+.hosttop .recap-panel{display:flex;flex-direction:column;min-height:0}
+body.focus .hosttop .recap-panel{height:calc(100vh - var(--playTop,150px) - 10px);height:calc(100dvh - var(--playTop,150px) - 10px);min-height:440px}
+@media (max-width:899px){ body.focus .hosttop .recap-panel{height:auto;max-height:70vh} }
+/* Draw Screen (#draws): for screen sharing in Meet. The ball, the call and the recap board; no host buttons */
+.dscreen{position:fixed;inset:0;z-index:5;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:3vw;
+  padding:max(3vh,env(safe-area-inset-top,0px)) max(3vw,env(safe-area-inset-right,0px)) max(3vh,env(safe-area-inset-bottom,0px)) max(3vw,env(safe-area-inset-left,0px));
+  background:radial-gradient(90% 70% at 30% 35%,rgba(74,34,118,.92),rgba(21,9,35,.95) 70%),radial-gradient(100% 50% at 50% 100%,rgba(18,63,46,.9),transparent 70%);
+  box-shadow:inset 0 0 0 1.2vh rgba(21,9,35,.9),inset 0 0 0 calc(1.2vh + 2px) var(--gold)}
+.ds-main{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1.6vh;min-height:0}
+.ds-main .ds-k{font-family:var(--f-head);font-weight:700;font-size:clamp(14px,1.8vw,30px);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.ds-main .ball.xl{width:clamp(110px,24vh,260px);height:clamp(110px,24vh,260px);margin:clamp(18px,3.5vh,40px) auto 0}
+.ds-main .ball.xl svg{width:clamp(40px,9vh,100px);height:clamp(40px,9vh,100px)}
+.ds-main .ball.xl b{font-size:clamp(16px,2.6vh,30px)}
+.ds-main .ball.xl::before{top:-11%;height:12%}.ds-main .ball.xl::after{top:-19%;width:10%;height:10%;border-width:4px}
+.ds-call{font-family:var(--f-head);font-weight:700;font-size:clamp(28px,min(4.6vw,7vh),96px);line-height:1.1;max-width:18ch;text-wrap:balance;color:var(--ink)}
+.ds-det{font-size:clamp(16px,2.4vh,30px);color:var(--muted)}
+.ds-main .patbar{width:min(100%,640px);margin:1vh auto 0;text-align:left}
+.ds-main .patbar .v{font-size:clamp(18px,2.6vh,30px)}
+.ds-main .ds-win{font-family:var(--f-head);font-size:clamp(14px,2vh,24px);color:var(--gold-hi)}
+.ds-side{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line-hi);border-radius:18px;padding:2vh 1.4vw;background:rgba(21,9,35,.6)}
+.ds-side .recap h3{font-size:clamp(16px,2.2vh,26px)}
+.ds-side .recap h3 span{font-size:clamp(13px,1.7vh,20px)}
+.ds-side .recap-list{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:1vh .8vw;overflow:hidden}
+.ds-side .recap-list li{padding:.6vh .6vw;gap:.6vw}
+.ds-side .recap-list li .t{font-size:clamp(12px,1.75vh,22px)}
+.ds-side .recap-list li .n{font-size:clamp(12px,1.75vh,22px)}
+.ds-side .recap-list li .ball.sm{width:clamp(26px,3.6vh,44px);height:clamp(26px,3.6vh,44px);margin-top:clamp(6px,1vh,10px)}
+.ds-side .recap-list li .ball.sm svg{width:clamp(14px,2vh,24px);height:clamp(14px,2vh,24px)}
+.ds-side .recap-list li.new{grid-column:1 / -1}
+.ds-side .recap-list.many{grid-template-columns:1fr 1fr 1fr;gap:.8vh .6vw}
+.ds-side .recap-list.many li{padding:.4vh .4vw}
+.ds-side .recap-list.many li .t{font-size:clamp(11px,1.5vh,19px)}
+.ds-side .recap-list.many li .ball.sm{width:clamp(22px,3vh,36px);height:clamp(22px,3vh,36px)}
+.ds-side .recap-list li.new .t{font-size:clamp(15px,2.3vh,28px)}
+.ds-foot{position:fixed;left:0;right:0;bottom:calc(1.6vh + env(safe-area-inset-bottom,0px));text-align:center;font-family:var(--f-head);letter-spacing:.14em;text-transform:uppercase;font-size:clamp(11px,1.4vh,18px);color:var(--muted);z-index:6;pointer-events:none}
+.ds-exit{position:fixed;bottom:calc(3.5vh + env(safe-area-inset-bottom,0px));left:calc(3vw + env(safe-area-inset-left,0px));z-index:7;transition:opacity .4s}
+.ds-exit.idle{opacity:0;pointer-events:none}
+@media (max-width:760px), (max-aspect-ratio:1/1){
+  .dscreen{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:auto}
+  .ds-side .recap-list{grid-template-columns:1fr;overflow:auto}
+  .ds-side{min-height:60vh}
+}
 body.screenmode main{margin:0}
 .screen{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;
   padding:max(2.5vh,env(safe-area-inset-top,0px)) max(4vw,env(safe-area-inset-right,0px)) max(2.5vh,env(safe-area-inset-bottom,0px)) max(4vw,env(safe-area-inset-left,0px));
@@ -524,6 +582,11 @@ footer small{display:block;font-family:var(--f-head);font-size:11px;letter-spaci
         <p class="sub" style="margin-top:8px;font-size:13px">When this is off, shout-outs go straight into the screen queue. You can hide any shout-out from the feed at any time.</p>
         <div id="shPending"></div>
       </div>
+    </section>
+    <section id="v-draws" hidden>
+      <div class="dscreen" id="dscreen"></div>
+      <div class="ds-foot" id="dsFoot"></div>
+      <a class="btn ghost ds-exit" id="dsExit" href="#host" style="text-decoration:none">Exit</a>
     </section>
     <section id="v-screen" hidden>
       <div class="screen" id="screen">
@@ -781,7 +844,7 @@ function validMarks(me, card){
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ["join","card","shout","screen","host","login","rules"];
+const VIEWS = ["join","card","shout","screen","draws","host","login","rules"];
 function currentView(){
   let h = location.hash.slice(1); if (h==="wall") h = "join";
   if (h==="join" && myCard()) return "card";
@@ -815,9 +878,10 @@ function renderNow(){
   if (v==="host") renderHost();
   if (v==="shout") renderShout();
   if (v==="login") renderLogin();
+  if (v==="draws") renderDraws();
   renderScreen(v==="screen");
   document.body.classList.toggle("focus", v==="card" || v==="host");
-  document.body.classList.toggle("screenmode", v==="screen");
+  document.body.classList.toggle("screenmode", v==="screen" || v==="draws");
   if (S.mode!=="loading") { if (heardCalls >= 0 && S.game.called.length > heardCalls) chime(); heardCalls = S.game.called.length; lastCalled = S.game.called.length; }
   drawIcons();
   fitToScreen();
@@ -925,24 +989,55 @@ function miniCard(p){
   const card = cardFor(p.card), called = new Set(S.game.called), valid = validMarks(p, card), wins = new Set(winsOf(valid).flat());
   return `<div class="mini">${card.map((it,i)=>`<span class="${it<0?"f":""} ${called.has(it)?"c":""} ${valid.has(i)&&it>=0?"m":""} ${wins.has(i)?"w":""}" title="${it<0?"Free":esc(ITEMS[it][0])}">${it<0?"FREE":esc(ITEMS[it][0])}</span>`).join("")}</div>`;
 }
+/* Recap board: every VA moment called this round, newest first */
+function recapHtml(){
+  const c = S.game.called;
+  const list = c.map((x,i)=>({x, n:i+1})).reverse();
+  return `<div class="recap"><h3>Called so far <span>${c.length} of ${ITEMS.length}</span></h3>${list.length
+    ? `<ol class="recap-list${list.length>18?" many":""}">${list.map(({x,n},i)=>`<li class="${i===0?"new":""}">${ball(x,0,"sm")}<span class="n">${n}</span><span class="t">${esc(ITEMS[x][0])}</span></li>`).join("")}</ol>`
+    : `<p class="empty">Nothing called yet. Called VA moments appear here, newest on top.</p>`}</div>`;
+}
+/* Draw Screen (#draws): share this in Meet. Nothing to press, so no host buttons show. */
+function renderDraws(){
+  const g = S.game, last = g.called[g.called.length-1], fresh = lastCalled!==g.called.length ? "reveal" : "";
+  const w = (g.winners||[])[g.winners.length-1];
+  document.getElementById("dscreen").innerHTML = `<div class="ds-main">
+      <div class="ds-k">Round ${g.round} · ${last===undefined?"Get ready":"Ball "+g.called.length+" of "+ITEMS.length}</div>
+      ${ball(last, g.called.length, "xl "+fresh)}
+      <div class="ds-call ${fresh}">${last===undefined?"The first draw is coming up":esc(ITEMS[last][0])}</div>
+      <div class="ds-det">${last!==undefined&&ITEMS[last][1]?esc(ITEMS[last][1]):""}</div>
+      ${patBar("Round "+g.round+" winning pattern")}
+      ${w?`<div class="ds-win">Latest winner: ${esc(w.name)} · Card No. ${pad(w.card)}${w.kind==="raffle"?" (raffle)":""}</div>`:""}
+    </div>
+    <div class="ds-side">${recapHtml()}</div>`;
+  document.getElementById("dsFoot").textContent = S.mode==="cloud" ? `Play along at ${location.host}` : "Mark your card as each VA moment is called";
+  const ex = document.getElementById("dsExit"); ex.href = S.host ? "#host" : (myCard() ? "#card" : "#join");
+}
+(function(){ let t = null; const ex = document.getElementById("dsExit");
+  const wake = () => { ex.classList.remove("idle"); clearTimeout(t); t = setTimeout(()=>ex.classList.add("idle"), 2500); };
+  ["mousemove","touchstart","keydown"].forEach(e => document.addEventListener(e, () => { if (currentView()==="draws") wake(); }, {passive:true}));
+  document.addEventListener("keydown", e => { if (e.key==="Escape" && currentView()==="draws") location.hash = ex.getAttribute("href").slice(1); });
+  wake(); })();
 let raffleSpin = null, drawLock = 0;
 function renderHost(){
   const g = S.game, last = g.called[g.called.length-1], el = document.getElementById("v-host");
   const claims = Object.entries(S.players).filter(([,p])=>p.bingo && p.bingo.round===g.round && !p.bingo.status).sort((a,b)=>(a[1].bingo.at||0)-(b[1].bingo.at||0));
   const guests = Object.entries(S.cards).sort((a,b)=>a[0]-b[0]);
   const remaining = ITEMS.length - g.called.length;
-  el.innerHTML = `<div class="panel stage">
+  el.innerHTML = `<div class="hosttop"><div class="panel stage">
       <div class="k">Round ${g.round} · ${last===undefined?"Ready":"Now calling"}</div>
       ${ball(last, g.called.length, "xl "+(lastCalled!==g.called.length?"reveal":""))}
       <div class="callt ${lastCalled!==g.called.length?"reveal":""}">${last===undefined?"Press Call next to begin":esc(ITEMS[last][0])}</div>
       <div class="det">${last!==undefined&&ITEMS[last][1]?esc(ITEMS[last][1]):""}</div>
       ${patBar("Round "+g.round+" winning pattern")}
       ${g.called.length?"":`<div class="row" style="justify-content:center;margin-top:6px"><label for="patSel" style="margin:0">Pattern for this round</label><select id="patSel">${PATTERN_KEYS.map(k=>`<option value="${k}"${k===(g.pattern||"line")?" selected":""}>${esc(PATTERNS[k].name)}</option>`).join("")}</select></div>`}
-      <div class="meta">${g.called.length} of ${ITEMS.length} called · ${guests.length} guests registered</div>
+      <div class="meta">${g.called.length} of ${ITEMS.length} called · ${guests.length} ${guests.length===1?"guest":"guests"} registered</div>
       <div class="row"><button class="btn primary big" id="hNext"${remaining?"":" disabled"}>Call next</button>
         <button class="btn" id="hUndo"${g.called.length?"":" disabled"}>Undo last</button>
         <button class="btn" id="hRound">New round</button></div>
+      <a class="btn ghost" href="#draws" style="text-decoration:none;font-size:12px">Open the Draw Screen to share in Meet (no buttons)</a>
     </div>
+    <div class="panel recap-panel">${recapHtml()}</div></div>
     <div class="grid2">
       <div class="panel"><h3>Bingo claims</h3>${claims.length?`<ul class="list">${claims.map(([id,p],ci)=>{
           const ok = winsOf(validMarks(p,cardFor(p.card))).length>0;
