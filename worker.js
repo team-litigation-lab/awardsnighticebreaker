@@ -69,7 +69,7 @@ async function ensureSchema(db) {
 }
 
 /* ---------------- validation ---------------- */
-const MAX_CARDS = 155, ITEM_COUNT = 75;   // 150 VAs + 5 extra cards
+const MAX_CARDS = 155, ITEM_COUNT = 60;   // 150 VAs + 5 extra cards
 const PATTERNS = ["line", "corners", "stamp", "plus", "smallx", "block", "diag", "cross"];
 const SECTIONS = ["game", "cards", "shouts", "mod", "claims"];
 const str = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -88,6 +88,10 @@ function cleanGame(g) {
     kind: w && w.kind === "raffle" ? "raffle" : "bingo", uid: str(w && w.uid, 80), name: str(w && w.name, 40),
     card: int(w && w.card, 1, MAX_CARDS) || 0, round: int(w && w.round, 1, 9999) || 1, at: num(w && w.at),
   }));
+  // one Bingo winner per round: the first confirmed one stands, later ones for the same round are dropped
+  const wonRounds = new Set();
+  const oneEach = winners.filter(w => { if (w.kind !== "bingo") return true; if (wonRounds.has(w.round)) return false; wonRounds.add(w.round); return true; });
+  winners.length = 0; winners.push(...oneEach);
   const pattern = PATTERNS.includes(g.pattern) ? g.pattern : "line";
   const used = (Array.isArray(g.used) ? g.used : []).filter(k => PATTERNS.includes(k)).slice(0, PATTERNS.length);
   return { round: int(g.round, 1, 9999) || 1, called, winners, deck: [100, 120, 150, 155].includes(g.deck) ? g.deck : 120, pattern, used: used.length ? used : [pattern] };
@@ -250,6 +254,10 @@ async function act(db, m, env) {
       if (!row) fail("invalid_argument", "Register for a card first.");
       const next = parse(row.data, {}), patch = m.patch || {};
       if ("marks" in patch) next.marks = cleanMarks(patch.marks);
+      if ("bingo" in patch && patch.bingo) {
+        const game = await getGame(db);
+        if (game.winners.some(w => w.kind === "bingo" && w.round === game.round)) fail("round_won", "This round already has a winner.");
+      }
       if ("bingo" in patch) next.bingo = cleanBingo(patch.bingo, false);
       if ("claimRound" in patch) next.claimRound = int(patch.claimRound, 0, 9999) || 0;
       const stmts = [db.prepare("UPDATE players SET data = ?, claimRound = ? WHERE uid = ?").bind(JSON.stringify(next), next.claimRound || 0, uid)];

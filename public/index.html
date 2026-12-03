@@ -439,6 +439,7 @@ body.screenmode .mast,body.screenmode footer,body.screenmode .lights{display:non
 .p-called .recap-list li .ball.sm svg{width:17px;height:17px}
 .p-called .recap-list li.new .t{font-size:17px}
 /* Bingo alert on the Host Stage: flashes until every claim is confirmed or turned down */
+.wonnote{font-family:var(--f-head);font-size:clamp(13px,1.8vh,17px);color:var(--gold-hi);background:rgba(200,55,74,.25);border:1px solid var(--line-hi);border-radius:10px;padding:6px 12px;max-width:520px}
 .claimalert{margin:0 0 14px;border-radius:16px;padding:12px 16px;border:2px solid var(--gold-hi);
   background:linear-gradient(90deg,rgba(200,55,74,.55),rgba(217,180,90,.35),rgba(200,55,74,.55));background-size:200% 100%;
   animation:alertglow 1.2s ease-in-out infinite, alertslide 3s linear infinite}
@@ -713,49 +714,45 @@ footer small{display:block;font-family:var(--f-head);font-size:11px;letter-spaci
 <script>
 /* ---------- Content ---------- */
 const ITEMS = [
-  ["Attended a team or client meeting",""],
-  ["Received client kudos","or positive feedback"],
-  ["Logged in and tracked time in Hubstaff",""],
-  ["Handled client calls","intake, update, or follow-up"],
-  ["Met a deadline",""],
-  ["Worked in SmartAdvocate (SA)",""],
-  ["Joined a training session or refresher",""],
-  ["Managed a calendar","consults, follow-ups, or key deadlines"],
-  ["Prepared a report or case update",""],
-  ["Used a headset for client or team calls",""],
-  ["Handled and responded to emails",""],
-  ["Helped a teammate or shared knowledge",""],
-  ["Received feedback","from a client, coach, or the team"],
-  ["Worked remotely and stayed productive",""],
-  ["Learned and applied a new skill",""],
-  ["Met a client request","or resolved a client concern"],
-  ["Requested or reviewed medical records","LOR, bills, or imaging"],
-  ["Joined a team meeting","huddle, project, or case discussion"],
-  ["Completed a key task","intake, LOR, records, or follow-up"],
-  ["Used a CMS","MyChart, Clearpath, YoCierge, or e-portal"],
-  ["Solved a work issue","or found a workaround"],
-  ["Joined a company event","town hall, event, or team activity"],
-  ["Met a performance goal","productivity, quality, or SLA"],
-  ["Celebrated a win","case milestone, client result, or team success"],
-  ["Handled an urgent client request",""],
-  ["Received a new responsibility",""],
-  ["Coordinated with a law firm team member",""],
-  ["Caught and corrected an error",""],
-  ["Adapted to a new client workflow",""],
+  ["Attended a team or client meeting", ""],
+  ["Received client kudos", "or positive feedback"],
+  ["Logged in and tracked time in Hubstaff", ""],
+  ["Handled client calls", "intake, update, or follow-up"],
+  ["Met a deadline", ""],
+  ["Worked in SmartAdvocate (SA)", ""],
+  ["Joined a training session or refresher", ""],
+  ["Managed a calendar", "consults, follow-ups, or key deadlines"],
+  ["Prepared a report or case update", ""],
+  ["Used a headset for client or team calls", ""],
+  ["Handled and responded to emails", ""],
+  ["Helped a teammate or shared knowledge", ""],
+  ["Received feedback", "from a client, coach, or the team"],
+  ["Worked remotely and stayed productive", ""],
+  ["Learned and applied a new skill", ""],
+  ["Met a client request", "or resolved a client concern"],
+  ["Requested or reviewed medical records", "LOR, bills, or imaging"],
+  ["Joined a team meeting", "huddle, project, or case discussion"],
+  ["Completed a key task", "intake, LOR, records, or follow-up"],
+  ["Used a CMS", "MyChart, Clearpath, YoCierge, or e-portal"],
+  ["Solved a work issue", "or found a workaround"],
+  ["Joined a company event", "town hall, event, or team activity"],
+  ["Met a performance goal", "productivity, quality, or SLA"],
+  ["Celebrated a win", "case milestone, client result, or team success"],
+  ["Handled an urgent client request", ""],
+  ["Received a new responsibility", ""],
+  ["Coordinated with a law firm team member", ""],
+  ["Caught and corrected an error", ""],
+  ["Adapted to a new client workflow", ""],
   ["Drafted a demand letter", ""],
   ["Sent a letter of representation (LOR)", ""],
   ["Scheduled a client appointment", ""],
   ["Updated case notes", ""],
   ["Followed up with a medical provider", ""],
   ["Requested a police or accident report", ""],
-  ["Organized a client folder", ""],
-  ["Uploaded documents to the right place", ""],
   ["Verified insurance information", ""],
   ["Sent a client a status update", ""],
   ["Answered a client's question", ""],
   ["Handled a difficult call with patience", ""],
-  ["Calmed a stressed client", ""],
-  ["Took clear call notes", ""],
   ["Tracked a medical bill or balance", ""],
   ["Calculated a lien or settlement figure", ""],
   ["Prepared an intake summary", ""],
@@ -764,35 +761,27 @@ const ITEMS = [
   ["Followed a checklist or SOP", ""],
   ["Joined a coaching or 1-on-1", ""],
   ["Gave a teammate a shout-out", ""],
-  ["Covered a task for a teammate", ""],
   ["Hit inbox zero", ""],
-  ["Worked across time zones", ""],
-  ["Stayed late to finish strong", ""],
-  ["Beat a personal record", ""],
-  ["Used a template to save time", ""],
   ["Used AI or a tool to work faster", ""],
-  ["Learned a new legal term", ""],
   ["Spotted a missing document", ""],
   ["Fixed a data entry mistake", ""],
   ["Double-checked dates and deadlines", ""],
-  ["Handled an interpreted or bilingual call", ""],
-  ["Juggled several clients in one day", ""],
-  ["Prepared for a meeting or huddle", ""],
-  ["Shared a tip in the team chat", ""],
   ["Got a thank-you from an attorney", ""],
   ["Helped close a case", ""],
   ["Celebrated a settlement", ""],
   ["Supported a client through a hard moment", ""],
   ["Kept the tracker or CRM up to date", ""],
   ["Attended an LSH event", "town hall, awards night, or party"],
-  ["Took a break and came back strong", ""],
   ["Welcomed a new teammate", ""],
   ["Stayed positive on a tough day", ""]
 ];
-const ICONS = ["users","star","clock","phone","calendar-check","monitor","graduation-cap","calendar-days","file-text","headset",
-  "mail","handshake","message-square-heart","laptop","lightbulb","smile","stethoscope","messages-square","clipboard-check","database",
-  "wrench","party-popper","target","trophy","siren","badge-plus","scale","search-check","refresh-cw",
-  "file-pen","send","calendar-plus","notebook-pen","hospital","file-search","folder-open","upload","shield-check","message-circle","circle-help","heart-handshake","smile-plus","pencil","receipt","calculator","clipboard-list","user-plus","signature","list-checks","user-check","megaphone","arrow-left-right","inbox","globe","moon","rocket","layout-template","bot","book-open","file-x","eraser","calendar-clock","languages","layers","presentation","message-square-text","award","folder-check","hand-coins","heart","table","ticket","coffee","user-round-plus","sun"];
+const ICONS = [
+  "users", "star", "clock", "phone", "calendar-check", "monitor", "graduation-cap", "calendar-days", "file-text", "headset",
+  "mail", "handshake", "message-square-heart", "laptop", "lightbulb", "smile", "stethoscope", "messages-square", "clipboard-check", "database",
+  "wrench", "party-popper", "target", "trophy", "siren", "badge-plus", "scale", "search-check", "refresh-cw", "file-pen",
+  "send", "calendar-plus", "notebook-pen", "hospital", "file-search", "shield-check", "message-circle", "circle-help", "heart-handshake", "receipt",
+  "calculator", "clipboard-list", "user-plus", "signature", "list-checks", "user-check", "megaphone", "inbox", "bot", "file-x",
+  "eraser", "calendar-clock", "award", "folder-check", "hand-coins", "heart", "table", "ticket", "user-round-plus", "sun"];
 const FREE = 12;
 const LINES = (() => { const L = [];
   for (let r = 0; r < 5; r++) L.push([0,1,2,3,4].map(c => r*5+c));
@@ -1139,7 +1128,10 @@ function renderCard(){
   if (b && !b.status) status = "Bingo sent. The host is checking your card now.";
   if (b && b.status==="confirmed") status = "Confirmed winner! Congratulations.";
   if (b && b.status==="dismissed") status = "The host checked your card and the pattern did not hold. Keep playing.";
-  const canBingo = hasLine && (!b || b.status==="dismissed");
+  const won = roundWinner(), iWon = won && won.uid === S.uid;
+  if (won && !iWon) status = `Round ${S.game.round} won by ${won.name}! Get ready for the next round.`;
+  if (iWon) status = "You won this round! Congratulations!";
+  const canBingo = hasLine && !won && (!b || b.status==="dismissed");
   const hintKey = S.game.round + ":" + me.card;
   if (canBingo && S.bingoHinted !== hintKey){ S.bingoHinted = hintKey; setTimeout(()=>{ toast("You have Bingo! Tap the BINGO button."); chime(); }, 50); }
   const canSwap = S.game.called.length===0;
@@ -1191,7 +1183,7 @@ function renderDraws(){
       <div class="ds-call ${fresh}">${last===undefined?"The first draw is coming up":esc(ITEMS[last][0])}</div>
       <div class="ds-det">${last!==undefined&&ITEMS[last][1]?esc(ITEMS[last][1]):""}</div>
       ${patBar("Round "+g.round+" winning pattern")}
-      ${w?`<div class="ds-win">Latest winner: ${esc(w.name)} · Card No. ${pad(w.card)}${w.kind==="raffle"?" (raffle)":""}</div>`:""}
+      ${roundWinner()?`<div class="ds-win">Round ${g.round} won by ${esc(roundWinner().name)} · Card No. ${pad(roundWinner().card)}</div>`:w?`<div class="ds-win">Latest winner: ${esc(w.name)} · Card No. ${pad(w.card)}${w.kind==="raffle"?" (raffle)":""}</div>`:""}
     </div>
     <div class="ds-side">${recapHtml(false, false, 44)}</div>`;
   document.getElementById("dsFoot").textContent = S.mode==="cloud" ? `Play along at ${location.host}` : "Squares mark themselves · tap BINGO when your pattern is complete";
@@ -1203,7 +1195,10 @@ function renderDraws(){
   document.addEventListener("keydown", e => { if (e.key==="Escape" && currentView()==="draws") location.hash = ex.getAttribute("href").slice(1); });
   wake(); })();
 /* Bingo claims the host hasn't confirmed or turned down yet, in the order they arrived */
+/* One Bingo winner per round: the first one the host confirms. */
+function roundWinner(){ return (S.game.winners||[]).find(w => w.kind !== "raffle" && w.round === S.game.round) || null; }
 function openClaims(){
+  if (roundWinner()) return [];   // the round is won: other claims are closed
   return Object.entries(S.players).filter(([,p])=>p.bingo && p.bingo.round===S.game.round && !p.bingo.status).sort((a,b)=>(a[1].bingo.at||0)-(b[1].bingo.at||0));
 }
 /* a new claim rings an alert on the host's screen (with Bells on) and flashes the page */
@@ -1222,7 +1217,7 @@ function claimAlert(){ if (!bellsOn) return; const ac = audio(); if (!ac) return
 let raffleSpin = null, drawLock = 0;
 function renderHost(){
   const g = S.game, last = g.called[g.called.length-1], el = document.getElementById("v-host");
-  const claims = Object.entries(S.players).filter(([,p])=>p.bingo && p.bingo.round===g.round && !p.bingo.status).sort((a,b)=>(a[1].bingo.at||0)-(b[1].bingo.at||0));
+  const claims = openClaims(), won = roundWinner();
   const guests = Object.entries(S.cards).sort((a,b)=>a[0]-b[0]);
   const remaining = ITEMS.length - g.called.length;
   const alertHtml = claims.length ? `<div class="claimalert" role="alert">
@@ -1240,9 +1235,10 @@ function renderHost(){
       ${patBar("Round "+g.round+" winning pattern")}
       ${g.called.length?"":`<div class="row" style="justify-content:center;margin-top:6px"><label for="patSel" style="margin:0">Pattern for this round</label><select id="patSel">${PATTERN_KEYS.map(k=>`<option value="${k}"${k===(g.pattern||"line")?" selected":""}>${esc(PATTERNS[k].name)}</option>`).join("")}</select></div>`}
       <div class="meta">${g.called.length} of ${ITEMS.length} called · ${guests.length} ${guests.length===1?"guest":"guests"} registered</div>
-      <div class="row"><button class="btn primary big" id="hNext"${remaining?"":" disabled"}>Call next</button>
-        <button class="btn" id="hUndo"${g.called.length?"":" disabled"}>Undo last</button>
-        <button class="btn" id="hRound">New round</button></div>
+      ${won?`<div class="wonnote">Round ${g.round} won by <b>${esc(won.name)}</b> · Card No. ${pad(won.card)}. Start a New round to keep playing.</div>`:""}
+      <div class="row"><button class="btn primary big" id="hNext"${remaining&&!won?"":" disabled"}>Call next</button>
+        <button class="btn" id="hUndo"${g.called.length&&!won?"":" disabled"}>Undo last</button>
+        <button class="btn${won?" primary big":""}" id="hRound">New round</button></div>
       <a class="btn ghost" href="#draws" style="text-decoration:none;font-size:12px">Open the Draw Screen to share in Meet (no buttons)</a>
     </div>
     <div class="panel recap-panel">${recapHtml()}</div></div>
@@ -1274,6 +1270,7 @@ function renderHost(){
   document.getElementById("deckSel").onchange = e => saveGame({...S.game, deck:+e.target.value});
   document.getElementById("hRaffle").onclick = raffle;
   el.querySelectorAll("[data-confirm]").forEach(b=>b.onclick=()=>{const id=b.dataset.confirm,p=S.players[id];
+    if (roundWinner()) return toast("This round already has its winner.");
     saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"bingo",uid:id,name:p.name,card:p.card,round:S.game.round,at:Date.now()}]});
     B.patchPlayer(id,{bingo:{...p.bingo,status:"confirmed"}});});
   el.querySelectorAll("[data-dismiss]").forEach(b=>b.onclick=()=>{const id=b.dataset.dismiss,p=S.players[id];B.patchPlayer(id,{bingo:{...p.bingo,status:"dismissed"}});});
@@ -1305,9 +1302,10 @@ function toggleMark(p, el){
   toast(S.game.called.includes(item) ? "Already marked: called squares mark themselves." : "Squares mark themselves when they're called. Just watch for BINGO!");
 }
 function callBingo(){
+  if (roundWinner()) return toast("This round already has a winner. Get ready for the next one!");
   const cells = [...validMarks(S.me, cardFor(S.me.card))].filter(x => x !== FREE);
   S.me = {...S.me, marks:{round:S.game.round, cells}, bingo:{round:S.game.round, at:Date.now()}}; S.meDirtyUntil = Date.now() + 3000; render(); burst();
-  B.patchMe({marks:S.me.marks, bingo:S.me.bingo, claimRound:S.game.round}).catch(()=>toast("Your Bingo did not reach the host. Try again."));
+  B.patchMe({marks:S.me.marks, bingo:S.me.bingo, claimRound:S.game.round}).catch(x=>toast(x && x.code==="round_won" ? "Too late: this round already has a winner." : "Your Bingo did not reach the host. Try again."));
 }
 
 /* A fresh unique card for the next round (only before its first draw) */

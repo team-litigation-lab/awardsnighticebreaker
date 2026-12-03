@@ -48,7 +48,7 @@ phase(`${reg.length} registered, ${distinct.size} distinct cards (duplicates: ${
 let game = { round: 1, called: [], winners: [], deck: 150, pattern: "corners", used: ["corners"] };
 const drawAt = new Map(), lags = [];
 for (let d = 1; d <= 10; d++) {
-  const left = [...Array(75).keys()].filter(x => !game.called.includes(x)); game = { ...game, called: [...game.called, left[Math.floor(Math.random() * left.length)]] };
+  const left = [...Array(60).keys()].filter(x => !game.called.includes(x)); game = { ...game, called: [...game.called, left[Math.floor(Math.random() * left.length)]] };
   await host.act("saveGame", { game }).catch(e => bump("draw:" + e.code)); drawAt.set(d, performance.now());
   // everyone marks within ~3 s of seeing the draw (as real people would)
   await Promise.all(reg.map(async p => { await sleep(2000 + Math.random() * 3000);
