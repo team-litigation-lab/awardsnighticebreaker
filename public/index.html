@@ -410,6 +410,15 @@ body.screenmode .mast,body.screenmode footer,body.screenmode .lights{display:non
 .recap-list li.new{border-color:var(--gold-hi);background:linear-gradient(90deg,rgba(217,180,90,.28),rgba(21,9,35,.45));box-shadow:0 0 14px rgba(244,221,155,.25)}
 .recap-list li.new .t::after{content:"NEW";margin-left:8px;font-family:var(--f-head);font-size:10px;letter-spacing:.14em;background:var(--berry);color:#fff;border-radius:4px;padding:1px 5px;vertical-align:2px}
 .recap .empty{margin:0}
+/* My Card side column: the recap in two columns, the newest across the top */
+.recap-list.two{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:5px}
+.recap-list.two li{padding:5px 7px;gap:6px;border-radius:8px}
+.recap-list.two li .t{font-size:12.5px;line-height:1.2}
+.recap-list.two li .n{font-size:12px}
+.recap-list.two li.new{grid-column:1 / -1}
+.recap-list.two li.new .t{font-size:14px}
+.p-called .recap{height:100%}
+.p-called .recap h3{font-size:14px;margin-bottom:8px}
 /* Host Stage: the draw panel and the recap board side by side */
 .hosttop{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:900px){ .hosttop{grid-template-columns:minmax(0,1fr) minmax(280px,380px)} }
@@ -623,7 +632,7 @@ footer small{display:block;font-family:var(--f-head);font-size:11px;letter-spaci
         <ol class="steps">
           <li><b>Register.</b> Type your name and tap Unwrap my card. You get a one-of-a-kind card.</li>
           <li><b>Watch the ornament draw.</b> The host draws a VA experience, such as “Handled client calls”.</li>
-          <li><b>Mark your square.</b> Tap the matching square on your card. Only called squares can be marked.</li>
+          <li><b>Squares mark themselves.</b> When a VA moment on your card is called, its square fills in automatically.</li>
           <li><b>Send shout-outs.</b> Thank a teammate on the Shout-outs page. They play on the big screen during the party.</li>
           <li><b>Shout Bingo.</b> Complete this round’s pattern (shown above your card) and the BINGO button lights up. Tap it and the host checks your card.</li>
         </ol>
@@ -835,11 +844,11 @@ function fanfare(){ if (!bellsOn) return; const ac = audio(); if (!ac) return; c
   sleigh(ac, out, end, 1.6, .045);
 }
 
+/* Called squares mark themselves: a square counts as soon as its VA moment is called this round,
+   so guests only tap BINGO (and the host's check uses the same rule, from the card and the calls). */
 function validMarks(me, card){
-  const set = new Set([FREE]);
-  if (!me || !me.marks || me.marks.round !== S.game.round) return set;
-  const called = new Set(S.game.called);
-  for (const p of me.marks.cells||[]) if (called.has(card[p])) set.add(p);
+  const set = new Set([FREE]), called = new Set(S.game.called);
+  card.forEach((item, i) => { if (item >= 0 && called.has(item)) set.add(i); });
   return set;
 }
 
@@ -953,12 +962,14 @@ function renderCard(){
   const target = new Set(pat().sets.flat());
   const hasLine = wins.size>0;
   const b = me.bingo && me.bingo.round===S.game.round ? me.bingo : null;
-  let status = "Mark called squares as the host reads them.";
+  let status = "Called squares mark themselves. Tap BINGO when this round's pattern is complete.";
   if (hasLine) status = `You have ${pat().name}! Tap BINGO so the host can check your card.`;
   if (b && !b.status) status = "Bingo sent. The host is checking your card now.";
   if (b && b.status==="confirmed") status = "Confirmed winner! Congratulations.";
   if (b && b.status==="dismissed") status = "The host checked your card and the pattern did not hold. Keep playing.";
   const canBingo = hasLine && (!b || b.status==="dismissed");
+  const hintKey = S.game.round + ":" + me.card;
+  if (canBingo && S.bingoHinted !== hintKey){ S.bingoHinted = hintKey; setTimeout(()=>{ toast("You have Bingo! Tap the BINGO button."); chime(); }, 50); }
   const canSwap = S.game.called.length===0;
   let grid = ["B","I","N","G","O"].map(l=>`<div class="hd">${l}</div>`).join("");
   card.forEach((item,i)=>{
@@ -974,7 +985,7 @@ function renderCard(){
       <div class="bingo" id="bingoGrid">${grid}</div>
     </div></div>
     <div class="p-btn bingobar"><button class="bingo-btn" id="bingoBtn"${canBingo?"":" disabled"}>BINGO!</button><div class="status">${status}</div></div>
-    <div class="p-called"><h3>Called so far (${S.game.called.length} of ${ITEMS.length})</h3><div class="chips">${calledChips}</div></div>
+    <div class="p-called">${recapHtml(true)}</div>
   </div>
   <div class="below">
     <details class="port-only"><summary>Called so far (${S.game.called.length} of ${ITEMS.length})</summary><div class="chips">${calledChips}</div></details>
@@ -990,11 +1001,11 @@ function miniCard(p){
   return `<div class="mini">${card.map((it,i)=>`<span class="${it<0?"f":""} ${called.has(it)?"c":""} ${valid.has(i)&&it>=0?"m":""} ${wins.has(i)?"w":""}" title="${it<0?"Free":esc(ITEMS[it][0])}">${it<0?"FREE":esc(ITEMS[it][0])}</span>`).join("")}</div>`;
 }
 /* Recap board: every VA moment called this round, newest first */
-function recapHtml(){
+function recapHtml(compact){
   const c = S.game.called;
   const list = c.map((x,i)=>({x, n:i+1})).reverse();
   return `<div class="recap"><h3>Called so far <span>${c.length} of ${ITEMS.length}</span></h3>${list.length
-    ? `<ol class="recap-list${list.length>18?" many":""}">${list.map(({x,n},i)=>`<li class="${i===0?"new":""}">${ball(x,0,"sm")}<span class="n">${n}</span><span class="t">${esc(ITEMS[x][0])}</span></li>`).join("")}</ol>`
+    ? `<ol class="recap-list${list.length>18?" many":""}${compact?" two":""}">${list.map(({x,n},i)=>`<li class="${i===0?"new":""}">${compact?"":ball(x,0,"sm")}<span class="n">${n}</span><span class="t">${esc(ITEMS[x][0])}</span></li>`).join("")}</ol>`
     : `<p class="empty">Nothing called yet. Called VA moments appear here, newest on top.</p>`}</div>`;
 }
 /* Draw Screen (#draws): share this in Meet. Nothing to press, so no host buttons show. */
@@ -1010,7 +1021,7 @@ function renderDraws(){
       ${w?`<div class="ds-win">Latest winner: ${esc(w.name)} · Card No. ${pad(w.card)}${w.kind==="raffle"?" (raffle)":""}</div>`:""}
     </div>
     <div class="ds-side">${recapHtml()}</div>`;
-  document.getElementById("dsFoot").textContent = S.mode==="cloud" ? `Play along at ${location.host}` : "Mark your card as each VA moment is called";
+  document.getElementById("dsFoot").textContent = S.mode==="cloud" ? `Play along at ${location.host}` : "Squares mark themselves · tap BINGO when your pattern is complete";
   const ex = document.getElementById("dsExit"); ex.href = S.host ? "#host" : (myCard() ? "#card" : "#join");
 }
 (function(){ let t = null; const ex = document.getElementById("dsExit");
@@ -1092,15 +1103,13 @@ function raffle(){
 function saveGame(g){ S.game = g; render(); B.saveGame(g).catch(()=>toast("That change did not save. Only the host can run the game.")); }
 let markTimer = null;
 function toggleMark(p, el){
-  const me = S.me, card = cardFor(me.card), item = card[p];
-  if (!S.game.called.includes(item)){ el.classList.remove("nope"); void el.offsetWidth; el.classList.add("nope"); toast("Not called yet. Wait for the host to call it."); return; }
-  const cells = new Set(me.marks && me.marks.round===S.game.round ? me.marks.cells : []);
-  cells.has(p) ? cells.delete(p) : cells.add(p);
-  S.me = {...me, marks:{round:S.game.round, cells:[...cells]}}; S.meDirtyUntil = Date.now() + 3000; render();
-  clearTimeout(markTimer); markTimer = setTimeout(()=>B.patchMe({marks:S.me.marks}).catch(()=>toast("Your mark did not save. Check your connection.")), 350);
+  const item = cardFor(S.me.card)[p];
+  el.classList.remove("nope"); void el.offsetWidth; el.classList.add("nope");
+  toast(S.game.called.includes(item) ? "Already marked: called squares mark themselves." : "Squares mark themselves when they're called. Just watch for BINGO!");
 }
 function callBingo(){
-  S.me = {...S.me, bingo:{round:S.game.round, at:Date.now()}}; S.meDirtyUntil = Date.now() + 3000; render(); burst();
+  const cells = [...validMarks(S.me, cardFor(S.me.card))].filter(x => x !== FREE);
+  S.me = {...S.me, marks:{round:S.game.round, cells}, bingo:{round:S.game.round, at:Date.now()}}; S.meDirtyUntil = Date.now() + 3000; render(); burst();
   B.patchMe({marks:S.me.marks, bingo:S.me.bingo, claimRound:S.game.round}).catch(()=>toast("Your Bingo did not reach the host. Try again."));
 }
 
@@ -1141,11 +1150,21 @@ document.getElementById("joinForm").addEventListener("submit", async e => {
   }
 });
 
+/* Two-tap confirm for buttons that change the whole game. The "tap again" state is remembered by the
+   button's id, so the page refreshing itself (every couple of seconds) doesn't cancel it. */
+const ARMED = {};
 function armButton(btn, armedText, fn){
-  const orig = btn.textContent; let t = null;
+  const key = btn.id || (btn.dataset.release ? "rel" + btn.dataset.release : btn.textContent), orig = btn.textContent;
+  const show = on => { btn.classList.toggle("armed", on); btn.textContent = on ? armedText : orig; };
+  if ((ARMED[key] || 0) > Date.now()) show(true);
   btn.onclick = () => {
-    if (!btn.classList.contains("armed")){ btn.classList.add("armed"); btn.textContent = armedText; t = setTimeout(()=>{btn.classList.remove("armed");btn.textContent=orig;},4000); return; }
-    clearTimeout(t); btn.classList.remove("armed"); btn.textContent = orig; Promise.resolve(fn()).catch(()=>toast("That did not save. Try again."));
+    if ((ARMED[key] || 0) <= Date.now()){
+      ARMED[key] = Date.now() + 4000; show(true);
+      setTimeout(() => { if ((ARMED[key] || 0) <= Date.now()) { delete ARMED[key]; render(); } }, 4100);
+      return;
+    }
+    delete ARMED[key]; show(false);
+    Promise.resolve(fn()).catch(()=>toast("That did not save. Try again."));
   };
 }
 let toastT = null;
@@ -1386,6 +1405,7 @@ function cloudBackend(){
     try {
       const j = await post("/api/sync", {have});
       if (!j.ok) throw j;
+      const before = JSON.stringify([have, S.me, S.host, S.hostSet, S.cardsLoaded]);
       fails = 0; clearTimeout(slow);
       if (/^(Reconnecting|Can't reach)/.test(notice.textContent)) notice.textContent = "";
       if ("game" in j) S.game = normGame(j.game);
@@ -1396,7 +1416,7 @@ function cloudBackend(){
       if (Date.now() > (S.meDirtyUntil||0)) S.me = j.me;   // don't undo a tap that is still being saved
       S.host = !!j.host; S.hostSet = !!j.hostSet; S.cardsLoaded = true;
       have = j.v || {};
-      render();
+      if (JSON.stringify([have, S.me, S.host, S.hostSet, S.cardsLoaded]) !== before) render();   // nothing new: leave the screen alone
     } catch(e){
       fails++;
       if (e && e.code==="auth") notice.textContent = "This browser's game id is out of date. Clear this site's data, then reload.";
