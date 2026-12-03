@@ -69,7 +69,7 @@ async function ensureSchema(db) {
 }
 
 /* ---------------- validation ---------------- */
-const MAX_CARDS = 155, ITEM_COUNT = 29;   // 150 VAs + 5 extra cards
+const MAX_CARDS = 155, ITEM_COUNT = 75;   // 150 VAs + 5 extra cards
 const PATTERNS = ["line", "corners", "stamp", "plus", "smallx", "block", "diag", "cross"];
 const SECTIONS = ["game", "cards", "shouts", "mod", "claims"];
 const str = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
