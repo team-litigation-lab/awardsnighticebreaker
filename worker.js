@@ -63,7 +63,10 @@ async function ensureSchema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS cards(no INTEGER PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL)"),
     db.prepare("CREATE TABLE IF NOT EXISTS players(uid TEXT PRIMARY KEY, data TEXT NOT NULL, claimRound INTEGER NOT NULL DEFAULT 0)"),
     db.prepare("CREATE TABLE IF NOT EXISTS shouts(uid TEXT PRIMARY KEY, data TEXT NOT NULL)"),
-    db.prepare("INSERT OR IGNORE INTO vers(k,n) VALUES ('game',1),('cards',1),('shouts',1),('mod',1),('claims',1)"),
+    // the raffle list: everyone who ever registered, kept even if they give back their card or the cards are cleared
+    db.prepare("CREATE TABLE IF NOT EXISTS registry(uid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)"),
+    db.prepare("INSERT OR IGNORE INTO registry(uid, name, at) SELECT owner, name, at FROM cards"),
+    db.prepare("INSERT OR IGNORE INTO vers(k,n) VALUES ('game',1),('cards',1),('shouts',1),('mod',1),('claims',1),('registry',1)"),
   ]);
   schemaReady = true;
 }
@@ -71,7 +74,8 @@ async function ensureSchema(db) {
 /* ---------------- validation ---------------- */
 const MAX_CARDS = 155, ITEM_COUNT = 60;   // 150 VAs + 5 extra cards
 const PATTERNS = ["line", "corners", "stamp", "plus", "smallx", "block", "diag", "cross"];
-const SECTIONS = ["game", "cards", "shouts", "mod", "claims"];
+const SECTIONS = ["game", "cards", "shouts", "mod", "claims", "registry"];
+const HOST_ONLY = new Set(["claims", "registry"]);
 const str = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 const num = v => (typeof v === "number" && isFinite(v) ? v : 0);
@@ -125,6 +129,7 @@ async function readSection(db, name, game) {
   if (name === "mod") { const r = await db.prepare("SELECT v FROM kv WHERE k='mod'").first(); return cleanMod(parse(r && r.v, null)); }
   if (name === "cards") { const { results } = await db.prepare("SELECT no, owner, name, at FROM cards").all(); const o = {}; for (const c of results) o[c.no] = { owner: c.owner, name: c.name, at: c.at }; return o; }
   if (name === "shouts") { const { results } = await db.prepare("SELECT uid, data FROM shouts").all(); const o = {}; for (const s of results) o[s.uid] = parse(s.data, { name: "", items: [] }); return o; }
+  if (name === "registry") { const { results } = await db.prepare("SELECT uid, name, at FROM registry").all(); const o = {}; for (const r of results) o[r.uid] = { name: r.name, at: r.at }; return o; }
   if (name === "claims") { const g = game || await getGame(db); const { results } = await db.prepare("SELECT uid, data FROM players WHERE claimRound = ?").bind(g.round).all(); const o = {}; for (const p of results) o[p.uid] = parse(p.data, null); return o; }
 }
 
@@ -163,11 +168,11 @@ async function sync(db, b, env) {
   const host = await isHost(db, b.pin, env);
   const have = b.have && typeof b.have === "object" ? b.have : {};
   const out = { ok: true, v: {}, me: meRow.results[0] ? parse(meRow.results[0].data, null) : null, host, hostSet: pinOf(env).length >= 4 };
-  const want = SECTIONS.filter(k => (k !== "claims" || host) && have[k] !== v[k]);
+  const want = SECTIONS.filter(k => (!HOST_ONLY.has(k) || host) && have[k] !== v[k]);
   let game = null;
   if (want.includes("game") || want.includes("claims")) game = await getGame(db);
   for (const k of want) out[k] = await readSection(db, k, game);
-  for (const k of SECTIONS) if (k !== "claims" || host) out.v[k] = v[k];
+  for (const k of SECTIONS) if (!HOST_ONLY.has(k) || host) out.v[k] = v[k];
   return out;
 }
 
@@ -233,7 +238,8 @@ async function act(db, m, env) {
         db.prepare("DELETE FROM cards WHERE owner = ? AND no <> ?").bind(uid, no),   // one card per guest
         db.prepare("UPDATE cards SET name = ? WHERE no = ?").bind(name, no),
         db.prepare("INSERT OR REPLACE INTO players(uid, data, claimRound) VALUES (?, ?, 0)").bind(uid, JSON.stringify(me)),
-        bump(db, "cards", "claims"),
+        db.prepare("INSERT INTO registry(uid, name, at) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET name = excluded.name").bind(uid, name, Date.now()),
+        bump(db, "cards", "claims", "registry"),
       ]);
       return { ok: true, me };
     }
@@ -284,6 +290,11 @@ async function act(db, m, env) {
       const name = str(m.name, 40), items = cleanShouts(m.items);
       if (!name) fail("invalid_argument", "Add your name.");
       await db.batch([db.prepare("INSERT OR REPLACE INTO shouts(uid, data) VALUES (?, ?)").bind(uid, JSON.stringify({ name, items, updatedAt: Date.now() })), bump(db, "shouts")]);
+      return { ok: true };
+    }
+    case "clearRegistry": {
+      await needHost();
+      await db.batch([db.prepare("DELETE FROM registry"), bump(db, "registry")]);
       return { ok: true };
     }
     case "saveMod": {
