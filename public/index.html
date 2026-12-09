@@ -376,6 +376,8 @@ summary{cursor:pointer;font-family:var(--f-head);font-weight:600;letter-spacing:
 .mini span.f{background:var(--gold);color:#1b0c2c}
 .mini span.w{outline:2px solid var(--gold-hi);outline-offset:-2px}
 .rlist .rl-in{max-height:260px;overflow:auto;margin-top:6px}
+.raffle-grid{margin-top:0}
+.rafflepage h2{margin-bottom:8px}
 .raffle-count{text-align:center;font-family:var(--f-head);letter-spacing:.06em;color:var(--muted);margin:4px 0 2px}
 .raffle-count b{color:var(--gold-hi);font-size:18px}
 .raffle-name{font-family:var(--f-script);font-size:40px;color:var(--gold-hi);min-height:1.3em;text-align:center}
@@ -787,6 +789,7 @@ footer small{display:block;font-family:var(--f-head);font-size:11px;letter-spaci
         </div>
       </div>
     </section>
+    <section id="v-rafflehost" hidden></section>
     <section id="v-login" hidden>
       <div class="panel join">
         <h2 id="loginTitle">Host sign-in</h2>
@@ -1094,19 +1097,20 @@ function validMarks(me, card){
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ["join","card","shout","screen","draws","raffle","host","login","rules"];
+const VIEWS = ["join","card","shout","screen","draws","raffle","rafflehost","host","login","rules"];
 function currentView(){
   let h = location.hash.slice(1); if (h==="wall") h = "join";
   if (h==="join" && myCard()) return "card";
   if (h==="card" && !myCard()) return "join";
   if ((h==="host" || h==="login") && S.mode==="cloud") return S.host ? "host" : "login";
+  if (h==="rafflehost" && !S.host) return S.mode==="cloud" ? "login" : (myCard() ? "card" : "join");   // host only
   if (h==="login") return myCard() ? "card" : "join";
   if (VIEWS.includes(h) && (h!=="host"||S.host)) return h;
   return myCard() ? "card" : "join";
 }
 function renderNav(v){
   const tabs = [myCard() ? ["card","My Card"] : ["join","Get My Card"]];
-  if (S.host) tabs.push(["host","Host Stage"]);
+  if (S.host) tabs.push(["host","Host Stage"], ["rafflehost","Raffle"]);
   else if (S.mode==="cloud") tabs.push(["host","Host sign-in"]);   // locked: opens the PIN screen
   const waiting = S.host ? openClaims().length : 0;
   document.title = waiting ? `(${waiting}) BINGO! · VA Life Bingo` : "VA Life Bingo";
@@ -1132,10 +1136,11 @@ function renderNow(){
   if (v==="login") renderLogin();
   if (v==="draws") renderDraws();
   if (v==="raffle") renderRaffle();
+  if (v==="rafflehost") renderRaffleHost();
   noticeClaims();
   updateSoundHint();
   renderScreen(v==="screen");
-  document.body.classList.toggle("focus", v==="card" || v==="host");
+  document.body.classList.toggle("focus", v==="card" || v==="host" || v==="rafflehost");
   document.body.classList.toggle("screenmode", v==="screen" || v==="draws" || v==="raffle");
   if (S.mode!=="loading") { if (heardCalls >= 0 && S.game.called.length > heardCalls) chime(); heardCalls = S.game.called.length; lastCalled = S.game.called.length; }
   drawIcons();
@@ -1161,7 +1166,7 @@ function renderBanner(){
     if (v==="raffle" && fresh.every(x => x.kind==="raffle")) raffleReveal(fresh[fresh.length-1]);   // the cases do the reveal
     else {
       burst(); fanfare();
-      if (v==="host" || v==="draws" || v==="screen" || v==="raffle") celebrate(fresh);   // the host's and the shared screens
+      if (v==="host" || v==="draws" || v==="screen" || v==="raffle" || v==="rafflehost") celebrate(fresh);   // the host's and the shared screens
     }
   }
   if (S.mode!=="loading") seenWinners = w.length;
@@ -1365,32 +1370,22 @@ function renderHost(){
           return `<li class="claim"><div class="claimtop"><span class="rank">#${ci+1}</span><span class="nm">${esc(p.name)}</span><span class="tag">Card ${pad(p.card)}</span><span class="verdict ${ok?"ok":"bad"}">${ok?"Valid "+esc(pat().name):"Pattern not complete"}</span></div>
             ${miniCard(p)}<div class="row"><button class="btn primary" data-confirm="${esc(id)}">Confirm winner</button><button class="btn ghost" data-dismiss="${esc(id)}">Not yet</button></div></li>`;}).join("")}</ul>`
         :`<p class="empty">No one has called Bingo this round. Claims appear here in the order they arrive, checked against your calls and the round’s pattern.</p>`}</div>
-      <div class="panel"><h3>Raffle draw</h3><p class="sub">Draws one name at random from <b>everyone who registered</b>, Bingo winners included. Names stay on the list even if someone gives back their card. People who already won a raffle prize are skipped.</p>
-        <div class="raffle-count"><b>${raffleEntries().length}</b> ${raffleEntries().length===1?"name":"names"} on the raffle list · <b>${rafflePool().length}</b> still eligible</div>
-        <div class="raffle-name" id="raffleName">&nbsp;</div>
-        <div class="row" style="justify-content:center"><button class="btn primary" id="hRaffle"${rafflePool().length?"":" disabled"}>Draw a raffle winner</button>
-          <a class="btn ghost" href="#raffle" style="text-decoration:none">Open the Raffle Screen (capsule machine) to share in Meet</a></div>
-        ${raffleListHtml()}</div>
       <div class="panel"><h3>Winners</h3>${(g.winners||[]).length?`<ul class="list">${g.winners.slice().reverse().map(w=>`<li><span class="nm">${esc(w.name)}</span><span class="tag">${w.kind==="raffle"?"Raffle":"Round "+w.round+" Bingo"}</span><span class="tag" style="margin-left:auto;color:var(--muted)">${w.card?`Card ${pad(w.card)}`:"No card"}</span></li>`).join("")}</ul>`:`<p class="empty">Winners will be listed here.</p>`}</div>
       <div class="panel"><h3>Call board</h3><div class="chips">${ITEMS.map((it,i)=>{const k=g.called.indexOf(i);return `<span class="chip ${k>=0?"on":""}">${k>=0?`<span class="i">${k+1}</span>`:""}<i data-lucide="${ICONS[i]}" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"></i>${esc(it[0])}</span>`}).join("")}</div></div>
       <div class="panel"><h3>Guests and cards</h3>${guests.length?`<ul class="list">${guests.map(([no,c])=>`<li><span class="tag">No. ${pad(no)}</span><span class="nm">${esc(c.name)}</span><button class="btn ghost x" data-release="${no}" data-owner="${esc(c.owner)}">Release</button></li>`).join("")}</ul>`:`<p class="empty">No cards claimed yet. Share this page so guests can pick from the wall.</p>`}</div>
       <div class="panel"><h3>Event settings</h3>
         <div class="row"><label for="deckSel" style="margin:0">Card limit</label><select id="deckSel">${DECK_SIZES.map(s=>`<option value="${s}"${s===(g.deck||DEFAULT_DECK)?" selected":""}>${s}</option>`).join("")}</select></div>
-        <div class="row" style="margin-top:14px"><button class="btn danger" id="hReset">Reset calls and winners</button><button class="btn danger" id="hClear">Clear every card</button>${S.mode==="cloud"?`<button class="btn danger" id="hClearRaffle">Clear raffle list</button>`:""}</div>
+        <div class="row" style="margin-top:14px"><button class="btn danger" id="hReset">Reset calls and winners</button><button class="btn danger" id="hClear">Clear every card</button></div>
         <p class="sub" style="margin-top:10px;font-size:13px">Resetting keeps everyone's cards. Clearing cards makes guests register again, but keeps their names on the raffle list. Clear the raffle list only when starting a brand-new event.</p></div>
     </div>`;
-  if (raffleSpin) document.getElementById("raffleName").textContent = raffleSpin;
   document.getElementById("hNext").onclick = () => { if (Date.now() < drawLock) return; drawLock = Date.now() + 900; const left=ITEMS.map((_,i)=>i).filter(i=>!g.called.includes(i)); if(!left.length) return;
     saveGame({...g, called:[...g.called, left[Math.floor(Math.random()*left.length)]]}); };
   document.getElementById("hUndo").onclick = () => saveGame({...g, called:g.called.slice(0,-1)});
   armButton(document.getElementById("hRound"), `Tap again to start round ${g.round+1}`, () => saveGame({...g, round:g.round+1, called:[], ...nextPattern(g)}));
   const ps = document.getElementById("patSel"); if (ps) ps.onchange = e => saveGame({...S.game, pattern:e.target.value, used:[...new Set([...(S.game.used||[]).filter(k=>k!==S.game.pattern), e.target.value])]});
   armButton(document.getElementById("hReset"), "Tap again to reset", () => saveGame({...g, round:1, called:[], winners:[], pattern:"line", used:["line"]}));
-  el.querySelectorAll("[data-unreg]").forEach(b => { b.id = "unreg-" + b.dataset.unreg; armButton(b, "Tap to confirm", async () => { await B.unregister(b.dataset.unreg); toast("Removed from the raffle list."); }); });
-  const cr = document.getElementById("hClearRaffle"); if (cr) armButton(cr, "Tap again to clear the raffle list", async () => { await B.clearRegistry(); toast("The raffle list is empty."); });
   armButton(document.getElementById("hClear"), "Tap again to clear all", async () => { for (const [no,c] of Object.entries(S.cards)) await B.release(+no, c.owner); toast("Every registration has been cleared."); });
   document.getElementById("deckSel").onchange = e => saveGame({...S.game, deck:+e.target.value});
-  document.getElementById("hRaffle").onclick = raffle;
   el.querySelectorAll("[data-confirm]").forEach(b=>b.onclick=()=>{const id=b.dataset.confirm,p=S.players[id];
     if (roundWinner()) return toast("This round already has its winner.");
     saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"bingo",uid:id,name:p.name,card:p.card,round:S.game.round,at:Date.now()}]});
@@ -1418,6 +1413,26 @@ function raffleListHtml(){
     <p class="sub" style="font-size:12px;margin:6px 0">Names stay here even if the Bingo cards are cleared. A name leaves the draw only when it wins, or when you remove it.</p>
     <ul class="list rl-in">${inList.map(e=>`<li><span class="nm">${esc(e.name)}</span><button class="btn ghost x" data-unreg="${esc(e.uid)}">Remove</button></li>`).join("") || '<li><span class="empty">Nobody left in the draw.</span></li>'}</ul>
     ${wonList.length?`<h3 style="margin-top:12px">Already won</h3><div class="chips">${wonList.map(e=>`<span class="chip on">${esc(e.name)}</span>`).join("")}</div>`:""}</details>`;
+}
+/* Host-only Raffle page: the draw, the Raffle Screen link, the list and its tools */
+function renderRaffleHost(){
+  const el = document.getElementById("v-rafflehost"), g = S.game;
+  const rw = (g.winners||[]).filter(w=>w.kind==="raffle");
+  el.innerHTML = `<div class="grid2 raffle-grid">
+      <div class="panel rafflepage"><h2>Raffle</h2><p class="sub">Draws one name at random from <b>everyone who registered</b>, Bingo winners included. Names stay on the list even if someone gives back their card. People who already won a raffle prize are skipped.</p>
+        <div class="raffle-count"><b>${raffleEntries().length}</b> ${raffleEntries().length===1?"name":"names"} on the raffle list · <b>${rafflePool().length}</b> still eligible</div>
+        <div class="raffle-name" id="raffleName">&nbsp;</div>
+        <div class="row" style="justify-content:center"><button class="btn primary" id="hRaffle"${rafflePool().length?"":" disabled"}>Draw a raffle winner</button>
+          <a class="btn ghost" href="#raffle" style="text-decoration:none">Open the Raffle Screen (capsule machine) to share in Meet</a></div>
+        ${raffleListHtml()}</div>
+      <div class="panel"><h3>Raffle winners</h3>${rw.length?`<ul class="list">${rw.slice().reverse().map((w,i)=>`<li><span class="rank">#${rw.length-i}</span><span class="nm">${esc(w.name)}</span>${w.card?`<span class="tag" style="margin-left:auto;color:var(--muted)">Card ${pad(w.card)}</span>`:""}</li>`).join("")}</ul>`:`<p class="empty">Raffle winners will be listed here.</p>`}
+        ${S.mode==="cloud"?`<div class="row" style="margin-top:16px"><button class="btn danger" id="hClearRaffle">Clear raffle list</button></div>
+        <p class="sub" style="margin-top:8px;font-size:13px">Clears every name, for a brand-new event. Clearing the Bingo cards never touches this list.</p>`:""}</div>
+    </div>`;
+  if (raffleSpin) document.getElementById("raffleName").textContent = raffleSpin;
+  document.getElementById("hRaffle").onclick = raffle;
+  el.querySelectorAll("[data-unreg]").forEach(b => { b.id = "unreg-" + b.dataset.unreg; armButton(b, "Tap to confirm", async () => { await B.unregister(b.dataset.unreg); toast("Removed from the raffle list."); }); });
+  const cr = document.getElementById("hClearRaffle"); if (cr) armButton(cr, "Tap again to clear the raffle list", async () => { await B.clearRegistry(); toast("The raffle list is empty."); });
 }
 /* ---------- Raffle Screen ---------- */
 const rsHold = new Set();   // winners whose case hasn't been opened on screen yet (so the reveal isn't spoiled)
