@@ -75,7 +75,7 @@ async function ensureSchema(db) {
 const MAX_CARDS = 155, ITEM_COUNT = 60;   // 150 VAs + 5 extra cards
 const PATTERNS = ["line", "corners", "stamp", "plus", "smallx", "block", "diag", "cross"];
 const SECTIONS = ["game", "cards", "shouts", "mod", "claims", "registry"];
-const HOST_ONLY = new Set(["claims", "registry"]);
+const HOST_ONLY = new Set(["claims"]);   // the raffle list (registered names) is shown on the shared Raffle Screen
 const str = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 const num = v => (typeof v === "number" && isFinite(v) ? v : 0);
@@ -290,6 +290,12 @@ async function act(db, m, env) {
       const name = str(m.name, 40), items = cleanShouts(m.items);
       if (!name) fail("invalid_argument", "Add your name.");
       await db.batch([db.prepare("INSERT OR REPLACE INTO shouts(uid, data) VALUES (?, ?)").bind(uid, JSON.stringify({ name, items, updatedAt: Date.now() })), bump(db, "shouts")]);
+      return { ok: true };
+    }
+    case "unregister": {
+      // the host takes one name off the raffle list (their Bingo card, if any, is untouched)
+      await needHost();
+      await db.batch([db.prepare("DELETE FROM registry WHERE uid = ?").bind(str(m.target, 64)), bump(db, "registry")]);
       return { ok: true };
     }
     case "clearRegistry": {
