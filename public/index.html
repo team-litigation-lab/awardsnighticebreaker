@@ -584,8 +584,13 @@ body.focus .hosttop .recap-panel{height:calc(100vh - var(--playTop,150px) - 10px
 .rs-style.idle{opacity:0;pointer-events:none}
 @media (max-aspect-ratio:1/1){ .rs-gacha{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)} .gacha{height:min(50vh,90vw)} }
 @media (prefers-reduced-motion:reduce){.g-dome.shaking .cap,.g-big{animation:none}}
-.rs-draw{position:fixed;bottom:calc(3.5vh + env(safe-area-inset-bottom,0px));right:calc(3vw + env(safe-area-inset-right,0px));z-index:7;transition:opacity .4s}
-.rs-draw.idle,#rsExit.idle{opacity:0;pointer-events:none}
+/* the host's Draw button: always visible on the Raffle Screen (clicking it also turns the sound on) */
+.rs-drawrow{display:flex;justify-content:center}
+.rs-draw{display:inline-flex;align-items:center;gap:12px;font-size:clamp(18px,2.8vh,30px);padding:clamp(10px,1.6vh,18px) clamp(28px,4vw,60px);border-radius:999px;
+  box-shadow:0 0 0 3px rgba(255,255,255,.35),0 8px 28px rgba(244,221,155,.45);animation:glow 1.8s ease-in-out infinite}
+.rs-draw svg{width:1.2em;height:1.2em}
+.rs-draw:disabled{animation:none;opacity:.55}
+#rsExit.idle{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.case.open .case-body{animation:none}}
 /* Draw Screen (#draws): for screen sharing in Meet. The ball, the call and the recap board; no host buttons */
 .dscreen{position:fixed;inset:0;z-index:5;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:3vw;
@@ -762,9 +767,9 @@ footer small{display:block;font-family:var(--f-head);font-size:11px;letter-spaci
         <div class="rs-top"><span class="rs-brand"><svg class="holly" viewBox="0 0 44 30" aria-hidden="true"><use href="#holly"/></svg>Raffle Draw</span><span class="rs-count" id="rsCount"></span></div>
         <div class="rs-cases" id="rsCases"></div>
         <div class="rs-gacha" id="rsGacha" hidden></div>
+        <div class="rs-drawrow"><button class="btn primary rs-draw" id="rsDraw" type="button" hidden><i data-lucide="gift"></i><span>Draw a winner</span></button></div>
         <div class="rs-foot" id="rsFoot"></div>
       </div>
-      <button class="btn primary rs-draw" id="rsDraw" type="button" hidden>Draw a winner (Space)</button>
       <button class="btn ghost rs-style" id="rsStyle" type="button"></button>
       <a class="btn ghost ds-exit" id="rsExit" href="#host" style="text-decoration:none">Exit</a>
     </section>
@@ -1516,7 +1521,8 @@ function renderRaffle(){
   document.getElementById("rsStyle").textContent = gacha ? "Switch to briefcases" : "Switch to the capsule machine";
   const unit = raffleStyle !== "cases" ? ["capsule","capsules"] : ["case","cases"];
   document.getElementById("rsCount").innerHTML = `<b>${cases.length}</b> ${cases.length===1?unit[0]:unit[1]} · <b>${left}</b> still in the draw`;
-  document.getElementById("rsDraw").hidden = !S.host;
+  const db = document.getElementById("rsDraw"); db.hidden = !S.host; db.disabled = rsBusy || !left;
+  db.querySelector("span").textContent = rsBusy ? "Drawing…" : left ? "Draw a winner" : "Everyone has won";
   const ex = document.getElementById("rsExit"); ex.href = S.host ? "#host" : (myCard() ? "#card" : "#join");
   const sig = raffleStyle + ":" + cases.map(c=>c.uid+(c.won?"*":"")).join("|");
   if (sig === rsSig || rsBusy) return;   // nothing changed: leave the cases (and any animation) alone
@@ -1558,6 +1564,8 @@ function raffleReveal(w){
 /* Host on the Raffle Screen: Space or the (fading) button draws */
 function raffleDraw(){
   if (!S.host || rsBusy) return;
+  unlockSound();
+  const db = document.getElementById("rsDraw"); if (db) { db.disabled = true; db.querySelector("span").textContent = "Drawing…"; }
   const pool = rafflePool();
   if (!pool.length) return toast(raffleEntries().length ? "Everyone on the raffle list has already won a prize." : "Nobody has registered yet.");
   const e = pool[Math.floor(Math.random()*pool.length)];
@@ -1567,7 +1575,7 @@ function raffleDraw(){
 document.getElementById("rsDraw").onclick = raffleDraw;
 document.getElementById("rsStyle").onclick = () => { if (rsBusy) return; raffleStyle = raffleStyle === "cases" ? "gacha" : "cases"; try { localStorage.setItem("raffleStyle", raffleStyle); } catch(e){} rsSig = ""; renderRaffle(); };
 document.addEventListener("keydown", e => { if (currentView()==="raffle" && (e.key===" " || e.key==="Enter") && S.host){ e.preventDefault(); raffleDraw(); } });
-(function(){ let t = null; const els = [document.getElementById("rsDraw"), document.getElementById("rsExit"), document.getElementById("rsStyle")];
+(function(){ let t = null; const els = [document.getElementById("rsExit"), document.getElementById("rsStyle")];
   const wake = () => { els.forEach(x=>x.classList.remove("idle")); clearTimeout(t); t = setTimeout(()=>els.forEach(x=>x.classList.add("idle")), 2500); };
   ["mousemove","touchstart"].forEach(ev => document.addEventListener(ev, () => { if (currentView()==="raffle") wake(); }, {passive:true}));
   wake(); })();
