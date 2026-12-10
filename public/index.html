@@ -1035,6 +1035,17 @@ function unlockSound(){
   try { const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .01); } catch(e){}
 }
 ["pointerdown","keydown","touchend"].forEach(ev => document.addEventListener(ev, unlockSound, {capture:true, passive:true}));
+/* Try to start sound right away, without waiting for a click: browsers that already trust this site
+   (for example after earlier visits) allow it, and then no reminder shows. Others start on the first click or key. */
+function autoStartSound(){
+  if (!bellsOn) return;
+  const ac = audio(); if (!ac) return;
+  ac.onstatechange = updateSoundHint;
+  try { ac.resume().then(updateSoundHint, ()=>{}); } catch(e){}
+  updateSoundHint();
+}
+autoStartSound();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoStartSound(); });
 function updateSoundHint(){
   const h = document.getElementById("soundHint"); if (!h) return;
   const v = location.hash.slice(1);
