@@ -375,7 +375,7 @@ summary{cursor:pointer;font-family:var(--f-head);font-weight:600;letter-spacing:
 .mini span.m{background:var(--berry);color:#fff}
 .mini span.f{background:var(--gold);color:#1b0c2c}
 .mini span.w{outline:2px solid var(--gold-hi);outline-offset:-2px}
-.rlist .rl-in{max-height:260px;overflow:auto;margin-top:6px}
+
 .raffle-grid{margin-top:0}
 .rafflepage h2{margin-bottom:8px}
 .raffle-count{text-align:center;font-family:var(--f-head);letter-spacing:.06em;color:var(--muted);margin:4px 0 2px}
@@ -562,10 +562,26 @@ body.focus .hosttop .recap-panel{height:calc(100vh - var(--playTop,150px) - 10px
 .g-side{display:flex;flex-direction:column;gap:1.2vh;min-height:0;max-height:100%;border:1px solid var(--line-hi);border-radius:18px;padding:2vh 1.6vw;background:rgba(21,9,35,.6)}
 .g-side h3{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-size:clamp(15px,2.2vh,26px)}
 .g-side h3 b{color:var(--gold-hi);font-size:1.3em}
-.g-names{display:flex;flex-wrap:wrap;gap:.6vh .5vw;overflow:hidden;min-height:0;flex:1 1 auto;align-content:flex-start;-webkit-mask-image:linear-gradient(180deg,#000 85%,transparent)}
-.g-names span,.g-won span{font-size:clamp(11px,1.6vh,18px);font-weight:700;border-radius:999px;padding:.3vh .7vw;background:rgba(255,255,255,.08);border:1px solid var(--line)}
-.g-won{display:flex;flex-wrap:wrap;gap:.6vh .5vw;max-height:26vh;overflow:hidden}
-.g-won span{background:var(--gold);color:#1b0c2c;border-color:var(--gold-hi)}
+.g-names{display:flex;flex-direction:column;gap:.8vh;overflow:auto;min-height:0;flex:1 1 auto}
+.g-won{display:flex;flex-wrap:wrap;gap:.8vh .6vw;max-height:28vh;overflow:auto}
+.g-won span{font-size:clamp(16px,2.4vh,30px);font-weight:800;border-radius:999px;padding:.4vh 1vw;background:var(--gold);color:#1b0c2c;border:2px solid var(--gold-hi)}
+/* alphabetical dropdowns with big bold names */
+.lgroup{border:1px solid var(--line-hi);border-radius:12px;background:rgba(21,9,35,.55)}
+.lgroup summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:.8vh 1vw;cursor:pointer;list-style:none;
+  font-family:var(--f-head);font-weight:800;font-size:clamp(17px,2.4vh,28px);letter-spacing:.06em;color:var(--gold-hi)}
+.lgroup summary::-webkit-details-marker{display:none}
+.lgroup summary::after{content:"▾";font-size:.9em;color:var(--gold);transition:transform .2s}
+.lgroup[open] summary::after{transform:rotate(180deg)}
+.lgroup summary small{margin-left:auto;font-family:var(--f-body);font-weight:700;font-size:.62em;letter-spacing:0;color:var(--muted)}
+.lgnames{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:.6vh 1.2vw;padding:.4vh 1vw 1.2vh}
+.lgname{font-weight:800;font-size:clamp(16px,2.3vh,28px);line-height:1.25;color:var(--ink);overflow-wrap:anywhere}
+.lgrow{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:4px 0}
+.lgrow .lgname{font-size:clamp(16px,1.6vw,20px)}
+.lgrow .x{margin-left:auto}
+.rlist{display:flex;flex-direction:column;gap:8px}
+.rlist h3 small{font-family:var(--f-body);font-size:13px;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:8px}
+.lgwon{display:flex;flex-wrap:wrap;gap:6px}
+.lgwon span{font-weight:800;font-size:16px;border-radius:999px;padding:4px 12px;background:var(--gold);color:#1b0c2c}
 /* the big capsule that pops open in the middle of the screen */
 .g-open{position:fixed;inset:0;z-index:45;display:grid;place-items:center;pointer-events:none;background:radial-gradient(60% 60% at 50% 50%,rgba(74,34,118,.55),rgba(10,4,18,.82));animation:gdim .4s ease both}
 @keyframes gdim{from{opacity:0}to{opacity:1}}
@@ -580,7 +596,7 @@ body.focus .hosttop .recap-panel{height:calc(100vh - var(--playTop,150px) - 10px
 .g-slip small{display:block;font-family:var(--f-head);letter-spacing:.16em;text-transform:uppercase;color:#8a6a24;font-size:clamp(12px,1.8vh,20px)}
 .g-slip b{display:block;font-family:var(--f-script);font-weight:400;font-size:clamp(40px,7vh,90px);line-height:1.1}
 .g-big.pop .g-slip{transform:translate(-50%,-70%) scale(1);opacity:1}
-.rs-style{position:fixed;bottom:calc(3.5vh + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:7;transition:opacity .4s;font-size:12px}
+.rs-style{position:fixed;bottom:calc(3.5vh + env(safe-area-inset-bottom,0px));right:calc(3vw + env(safe-area-inset-right,0px));z-index:7;transition:opacity .4s;font-size:12px}
 .rs-style.idle{opacity:0;pointer-events:none}
 @media (max-aspect-ratio:1/1){ .rs-gacha{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)} .gacha{height:min(50vh,90vw)} }
 @media (prefers-reduced-motion:reduce){.g-dome.shaking .cap,.g-big{animation:none}}
@@ -1420,15 +1436,31 @@ function rafflePool(){
   const won = new Set((S.game.winners||[]).filter(w=>w.kind==="raffle").map(w=>w.uid));
   return raffleEntries().filter(e => !won.has(e.uid));
 }
+/* Long name lists as alphabetical dropdowns ("A – C · 18 names"), big bold names inside.
+   Which groups are open is remembered, so a screen update doesn't close them. */
+const openGroups = new Set();
+function letterGroups(list, target){
+  const by = {}; list.forEach(e => { const L = (e.name.trim()[0] || "#").toUpperCase(); const k = /[A-Z]/.test(L) ? L : "#"; (by[k] = by[k] || []).push(e); });
+  const letters = Object.keys(by).sort((a,b)=> a==="#" ? 1 : b==="#" ? -1 : a.localeCompare(b));
+  const groups = []; let cur = null;
+  for (const L of letters){ if (!cur || cur.items.length >= target){ cur = {from:L, to:L, items:[]}; groups.push(cur); } cur.to = L; cur.items.push(...by[L]); }
+  return groups.map(g => ({...g, label: g.from===g.to ? g.from : g.from + " – " + g.to, items: g.items.sort((a,b)=>a.name.localeCompare(b.name))}));
+}
+function dropdownsHtml(scope, list, row, target){
+  if (!list.length) return "";
+  return letterGroups(list, target).map(g => { const key = scope + ":" + g.label;
+    return `<details class="lgroup" data-key="${esc(key)}"${openGroups.has(key) ? " open" : ""}><summary><span>${esc(g.label)}</span><small>${g.items.length} ${g.items.length===1?"name":"names"}</small></summary><div class="lgnames">${g.items.map(row).join("")}</div></details>`; }).join("");
+}
+document.addEventListener("toggle", e => { const d = e.target; if (d.classList && d.classList.contains("lgroup")) { d.open ? openGroups.add(d.dataset.key) : openGroups.delete(d.dataset.key); } }, true);
 /* Host's raffle list: who is still in the draw (each can be removed) and who already won */
 function raffleListHtml(){
   const all = raffleEntries(); if (!all.length) return "";
   const inDraw = new Set(rafflePool().map(e=>e.uid)), byName = (a,b)=>a.name.localeCompare(b.name);
   const inList = all.filter(e=>inDraw.has(e.uid)).sort(byName), wonList = all.filter(e=>!inDraw.has(e.uid)).sort(byName);
-  return `<details class="rlist" style="margin-top:12px"${all.length<=40?" open":""}><summary>The raffle list: ${inList.length} in the draw · ${wonList.length} already won</summary>
-    <p class="sub" style="font-size:12px;margin:6px 0">Names stay here even if the Bingo cards are cleared. A name leaves the draw only when it wins, or when you remove it.</p>
-    <ul class="list rl-in">${inList.map(e=>`<li><span class="nm">${esc(e.name)}</span><button class="btn ghost x" data-unreg="${esc(e.uid)}">Remove</button></li>`).join("") || '<li><span class="empty">Nobody left in the draw.</span></li>'}</ul>
-    ${wonList.length?`<h3 style="margin-top:12px">Already won</h3><div class="chips">${wonList.map(e=>`<span class="chip on">${esc(e.name)}</span>`).join("")}</div>`:""}</details>`;
+  return `<div class="rlist" style="margin-top:12px"><h3>The raffle list <small>${inList.length} in the draw · ${wonList.length} already won</small></h3>
+    <p class="sub" style="font-size:12px;margin:6px 0">Names stay here even if the Bingo cards are cleared. A name leaves the draw only when it wins, or when you remove it. Tap a letter group to open it.</p>
+    ${dropdownsHtml("host", inList, e=>`<div class="lgrow"><span class="lgname">${esc(e.name)}</span><button class="btn ghost x" data-unreg="${esc(e.uid)}">Remove</button></div>`, 14) || '<p class="empty">Nobody left in the draw.</p>'}
+    ${wonList.length?`<h3 style="margin-top:14px">Already won <small>${wonList.length}</small></h3><div class="lgwon">${wonList.map(e=>`<span>${esc(e.name)}</span>`).join("")}</div>`:""}</div>`;
 }
 /* Host-only Raffle page: the draw, the Raffle Screen link, the list and its tools */
 function renderRaffleHost(){
@@ -1486,9 +1518,10 @@ function renderGacha(cases){
   const box = document.getElementById("rsGacha");
   box.innerHTML = `<div class="gacha"><div class="g-cap"></div><div class="g-dome" id="gDome">${caps}</div>
       <div class="g-base"><div class="g-label">LSH Prize Machine</div><div class="g-row"><div class="g-crank" id="gCrank"><span></span></div><div class="g-chute" id="gChute"></div></div></div></div>
-    <div class="g-side"><h3>In the machine <b>${inDraw.length}</b></h3>
-      <div class="g-names">${inDraw.map(c=>`<span>${esc(c.name)}</span>`).join("") || '<span>Names appear here as guests register.</span>'}</div>
-      ${won.length?`<h3>Winners <b>${won.length}</b></h3><div class="g-won">${won.map(c=>`<span>${esc(c.name)}</span>`).join("")}</div>`:""}</div>`;
+    <div class="g-side">
+      ${won.length?`<h3>Winners <b>${won.length}</b></h3><div class="g-won">${won.slice().reverse().map(c=>`<span>${esc(c.name)}</span>`).join("")}</div>`:""}
+      <h3>In the machine <b>${inDraw.length}</b></h3>
+      <div class="g-names">${dropdownsHtml("screen", inDraw, c=>`<span class="lgname">${esc(c.name)}</span>`, 18) || '<p class="empty">Names appear here as guests register.</p>'}</div></div>`;
 }
 /* Crank turns, capsules tumble, one rolls out, grows and pops open with the winner's name */
 function gachaReveal(w){
