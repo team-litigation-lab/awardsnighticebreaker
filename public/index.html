@@ -1162,7 +1162,9 @@ function renderNav(v){
   tabs.splice(1,0,["shout","Shout-outs"]);
   tabs.push(["rules","How to Play"]);
   document.getElementById("nav").innerHTML = tabs.map(([k,l])=>`<a href="#${k}"${(k===v || (k==="host" && v==="login"))?' aria-current="page"':""}>${k==="host"&&!S.host?'<i data-lucide="lock" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px"></i>':""}${l}${k==="host"&&waiting?`<span class="navbadge" aria-label="${waiting} Bingo claims waiting">${waiting}</span>`:""}</a>`).join("")
+    + (S.host && S.mode==="cloud" ? `<button type="button" class="bells" id="logoutBtn" title="Leave the host pages and use this device as a regular VA"><i data-lucide="log-out"></i>Host log out</button>` : "")
     + `<button type="button" class="bells" id="bellsBtn" aria-pressed="${bellsOn}"><i data-lucide="${bellsOn?"bell-ring":"bell-off"}"></i>Bells ${bellsOn?"on":"off"}</button>`;
+  const lo = document.getElementById("logoutBtn"); if (lo) lo.onclick = hostLogout;
   document.getElementById("bellsBtn").onclick = () => { bellsOn = !bellsOn; try{localStorage.setItem("bells", bellsOn?"1":"0")}catch(e){} if (bellsOn){ unlockSound(); chime(); } render(); };
 }
 let renderQueued = false;
@@ -1320,12 +1322,11 @@ function renderCard(){
   </div>
   <div class="below">
     <details class="port-only"><summary>Called so far (${S.game.called.length} of ${ITEMS.length})</summary><div class="chips">${calledChips}</div></details>
-    <div class="row" style="justify-content:center;margin-top:14px">${canSwap?`<button class="btn primary" id="newCardBtn">Get a new card</button><button class="btn ghost" id="releaseBtn">Give back this card</button>`:`<span class="empty">You can get a new card when the host starts a new round, before the first draw.</span>`}</div>
+    <div class="row" style="justify-content:center;margin-top:14px">${canSwap?`<button class="btn primary" id="newCardBtn">Get a new card</button>`:`<span class="empty">You can get a new card when the host starts a new round, before the first draw.</span>`}</div>
   </div>`;
   el.querySelectorAll("button.cell").forEach(c => c.onclick = () => toggleMark(+c.dataset.p, c));
   document.getElementById("bingoBtn").onclick = callBingo;
   const nb = document.getElementById("newCardBtn"); if (nb) armButton(nb, "Tap again for a new card", getNewCard);
-  const rb = document.getElementById("releaseBtn"); if (rb) armButton(rb, "Tap again to release", async () => { await B.release(me.card, S.uid); toast("Your card was returned. Register again any time."); location.hash="join"; });
 }
 
 function miniCard(p){
@@ -1968,7 +1969,7 @@ function cloudBackend(){
       if ("claims" in j) S.players = j.claims || {};
       if ("registry" in j) S.registry = j.registry || {};
       if (Date.now() > (S.meDirtyUntil||0)) S.me = j.me;   // don't undo a tap that is still being saved
-      S.host = !!j.host; S.hostSet = !!j.hostSet; S.cardsLoaded = true;
+      S.host = !!j.host && !!hostPin(); S.hostSet = !!j.hostSet; S.cardsLoaded = true;
       have = j.v || {};
       if (JSON.stringify([have, S.me, S.host, S.hostSet, S.cardsLoaded]) !== before) render();   // nothing new: leave the screen alone
     } catch(e){
@@ -2049,6 +2050,14 @@ document.getElementById("loginForm").addEventListener("submit", async e => {
     err.textContent = x && x.message ? x.message : "Sign-in did not go through. Try again.";
   } finally { go.disabled = false; }
 });
+
+/* Host log out: forget the PIN on this device; it goes back to being a regular VA (their own card stays theirs) */
+function hostLogout(){
+  S.pin = ""; S.host = false; S.players = {};
+  try { localStorage.removeItem("vlb_pin"); } catch(x){}
+  location.hash = myCard() ? "card" : "join"; render();
+  toast("Logged out of the host pages. You're playing as a regular VA now.");
+}
 
 async function boot(){
   render();
