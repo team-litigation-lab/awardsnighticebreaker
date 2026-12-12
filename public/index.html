@@ -1218,7 +1218,7 @@ function renderBanner(){
   const last = w[w.length-1];
   const raf = last && last.kind==="raffle";
   el.innerHTML = last ? `<div class="banner${raf?" raffle":""}" role="status"><div class="k"><i data-lucide="${raf?"gift":"trophy"}"></i>Merry Christmas · ${raf?"Raffle winner":"Round "+last.round+" Bingo winner"}</div>
-    <div class="v"><span class="nm">${esc(last.name)}</span>${last.card?`<span class="cn">Card No. ${pad(last.card)}</span>`:""}</div></div>` : "";
+    <div class="v"><span class="nm">${esc(last.name)}</span>${last.card&&!raf?`<span class="cn">Card No. ${pad(last.card)}</span>`:""}</div></div>` : "";
 }
 /* Full-screen CONGRATULATIONS! when the host confirms a winner (Host Stage, Draw Screen, big screen) */
 let celebrateT = null;
@@ -1229,7 +1229,7 @@ function celebrate(list){
   el.innerHTML = `<div class="cg-in" role="alert">
       <div class="cg-k">${kind}</div>
       <div class="cg-title">Congratulations!</div>
-      <div class="cg-names">${list.map(w => `<div class="cg-name">${esc(w.name)}</div><div class="cg-card">${w.card?`Card No. ${pad(w.card)}`:""}${w.card&&w.kind==="raffle"?" · ":""}${w.kind==="raffle"?"Raffle prize":""}</div>`).join("")}</div>
+      <div class="cg-names">${list.map(w => `<div class="cg-name">${esc(w.name)}</div><div class="cg-card">${w.kind==="raffle"?"Raffle prize":w.card?`Card No. ${pad(w.card)}`:""}</div>`).join("")}</div>
       ${bingo.length ? `<div class="cg-pat">${esc(pat().name)} · Merry Christmas from the LSH family</div>` : `<div class="cg-pat">Merry Christmas from the LSH family</div>`}
       <div class="cg-close">Click anywhere to close</div>
     </div>`;
@@ -1350,7 +1350,7 @@ function renderDraws(){
       <div class="ds-call ${fresh}">${last===undefined?"The first draw is coming up":esc(ITEMS[last][0])}</div>
       <div class="ds-det">${last!==undefined&&ITEMS[last][1]?esc(ITEMS[last][1]):""}</div>
       ${patBar("Round "+g.round+" winning pattern")}
-      ${roundWinner()?`<div class="ds-win">Round ${g.round} won by ${esc(roundWinner().name)} · Card No. ${pad(roundWinner().card)}</div>`:w?`<div class="ds-win">Latest winner: ${esc(w.name)}${w.card?` · Card No. ${pad(w.card)}`:""}${w.kind==="raffle"?" (raffle)":""}</div>`:""}
+      ${roundWinner()?`<div class="ds-win">Round ${g.round} won by ${esc(roundWinner().name)} · Card No. ${pad(roundWinner().card)}</div>`:w?`<div class="ds-win">Latest winner: ${esc(w.name)}${w.kind==="raffle"?" (raffle)":w.card?` · Card No. ${pad(w.card)}`:""}</div>`:""}
     </div>
     <div class="ds-side">${recapHtml(false, false, 44)}</div>`;
   document.getElementById("dsFoot").textContent = S.mode==="cloud" ? `Play along at ${location.host}` : "Squares mark themselves · tap BINGO when your pattern is complete";
@@ -1415,7 +1415,7 @@ function renderHost(){
           return `<li class="claim"><div class="claimtop"><span class="rank">#${ci+1}</span><span class="nm">${esc(p.name)}</span><span class="tag">Card ${pad(p.card)}</span><span class="verdict ${ok?"ok":"bad"}">${ok?"Valid "+esc(pat().name):"Pattern not complete"}</span></div>
             ${miniCard(p)}<div class="row"><button class="btn primary" data-confirm="${esc(id)}">Confirm winner</button><button class="btn ghost" data-dismiss="${esc(id)}">Not yet</button></div></li>`;}).join("")}</ul>`
         :`<p class="empty">No one has called Bingo this round. Claims appear here in the order they arrive, checked against your calls and the round’s pattern.</p>`}</div>
-      <div class="panel"><h3>Winners</h3>${(g.winners||[]).length?`<ul class="list">${g.winners.slice().reverse().map(w=>`<li><span class="nm">${esc(w.name)}</span><span class="tag">${w.kind==="raffle"?"Raffle":"Round "+w.round+" Bingo"}</span><span class="tag" style="margin-left:auto;color:var(--muted)">${w.card?`Card ${pad(w.card)}`:"No card"}</span></li>`).join("")}</ul>`:`<p class="empty">Winners will be listed here.</p>`}</div>
+      <div class="panel"><h3>Winners</h3>${(g.winners||[]).length?`<ul class="list">${g.winners.slice().reverse().map(w=>`<li><span class="nm">${esc(w.name)}</span><span class="tag">${w.kind==="raffle"?"Raffle":"Round "+w.round+" Bingo"}</span><span class="tag" style="margin-left:auto;color:var(--muted)">${w.kind==="raffle"?"Registered name":w.card?`Card ${pad(w.card)}`:"No card"}</span></li>`).join("")}</ul>`:`<p class="empty">Winners will be listed here.</p>`}</div>
       <div class="panel"><h3>Call board</h3><div class="chips">${ITEMS.map((it,i)=>{const k=g.called.indexOf(i);return `<span class="chip ${k>=0?"on":""}">${k>=0?`<span class="i">${k+1}</span>`:""}<i data-lucide="${ICONS[i]}" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"></i>${esc(it[0])}</span>`}).join("")}</div></div>
       <div class="panel"><h3>Guests and cards</h3>${guests.length?`<ul class="list">${guests.map(([no,c])=>`<li><span class="tag">No. ${pad(no)}</span><span class="nm">${esc(c.name)}</span><button class="btn ghost x" data-release="${no}" data-owner="${esc(c.owner)}">Release</button></li>`).join("")}</ul>`:`<p class="empty">No cards claimed yet. Share this page so guests can pick from the wall.</p>`}</div>
       <div class="panel"><h3>Event settings</h3>
@@ -1486,7 +1486,7 @@ function renderRaffleHost(){
         <div class="row" style="justify-content:center"><button class="btn primary" id="hRaffle"${rafflePool().length?"":" disabled"}>Draw a raffle winner</button>
           <a class="btn ghost" href="#raffle" style="text-decoration:none">Open the Raffle Screen (capsule machine) to share in Meet</a></div>
         ${raffleListHtml()}</div>
-      <div class="panel"><h3>Raffle winners</h3>${rw.length?`<ul class="list">${rw.slice().reverse().map((w,i)=>`<li><span class="rank">#${rw.length-i}</span><span class="nm">${esc(w.name)}</span>${w.card?`<span class="tag" style="margin-left:auto;color:var(--muted)">Card ${pad(w.card)}</span>`:""}</li>`).join("")}</ul>`:`<p class="empty">Raffle winners will be listed here.</p>`}
+      <div class="panel"><h3>Raffle winners</h3>${rw.length?`<ul class="list">${rw.slice().reverse().map((w,i)=>`<li><span class="rank">#${rw.length-i}</span><span class="nm">${esc(w.name)}</span></li>`).join("")}</ul>`:`<p class="empty">Raffle winners will be listed here.</p>`}
         ${S.mode==="cloud"?`<div class="row" style="margin-top:16px"><button class="btn danger" id="hClearRaffle">Clear raffle list</button></div>
         <p class="sub" style="margin-top:8px;font-size:13px">Clears every name, for a brand-new event. Clearing the Bingo cards never touches this list.</p>`:""}</div>
     </div>`;
@@ -1615,8 +1615,7 @@ function raffleDraw(){
   const pool = rafflePool();
   if (!pool.length) return toast(raffleEntries().length ? "Everyone on the raffle list has already won a prize." : "Nobody has registered yet.");
   const e = pool[Math.floor(Math.random()*pool.length)];
-  const cardNo = +((Object.entries(S.cards).find(([,c])=>c.owner===e.uid)||[0])[0]);
-  saveGame({...S.game, winners:[...(S.game.winners||[]), {kind:"raffle", uid:e.uid, name:e.name, card:cardNo, round:S.game.round, at:Date.now()}]});
+  saveGame({...S.game, winners:[...(S.game.winners||[]), {kind:"raffle", uid:e.uid, name:e.name, round:S.game.round, at:Date.now()}]});
 }
 document.getElementById("rsDraw").onclick = raffleDraw;
 document.getElementById("rsStyle").onclick = () => { if (rsBusy) return; raffleStyle = raffleStyle === "cases" ? "gacha" : "cases"; try { localStorage.setItem("raffleStyle", raffleStyle); } catch(e){} rsSig = ""; renderRaffle(); };
@@ -1636,7 +1635,7 @@ function raffle(){
     const el = document.getElementById("raffleName"); if (el) el.textContent = raffleSpin;
     if ((t += 1) < (reduce?1:22)) setTimeout(spin, 60 + t*6);
     else { raffleSpin = pick[1].name; const e2=document.getElementById("raffleName"); if(e2) e2.textContent=raffleSpin;
-      saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"raffle",uid:pick[1].owner,name:pick[1].name,card:+pick[0],round:S.game.round,at:Date.now()}]}); }
+      saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"raffle",uid:pick[1].owner,name:pick[1].name,round:S.game.round,at:Date.now()}]}); }
   }; spin();
 }
 
