@@ -211,9 +211,9 @@ body.focus main{margin-top:max(8px,1.2vh)}
 @media (max-width:640px){
   body.focus .mast{flex-direction:column;align-items:stretch;gap:6px}
   body.focus h1{text-align:center}
-  body.focus nav{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:2px;scrollbar-width:none}
-  body.focus nav::-webkit-scrollbar{display:none}
-  body.focus nav a,body.focus .bells{flex:none}
+  /* phones: every menu button visible, wrapped onto two rows instead of scrolling off the edge */
+  body.focus nav{flex-wrap:wrap;justify-content:center;gap:6px}
+  body.focus nav a,body.focus .bells{flex:none;padding:6px 10px;font-size:11px;letter-spacing:.06em}
   body.focus .mast > *{min-width:0;max-width:100%}
   .play .patbar .k{display:inline;margin-right:8px}.play .patbar .v{display:inline}
 }
@@ -257,7 +257,7 @@ body.focus main{margin-top:max(8px,1.2vh)}
 .play .cell .ic{width:clamp(14px,calc(var(--bw) * .055),40px);height:clamp(14px,calc(var(--bw) * .055),40px)}
 .play .cell .d{display:none;font-size:clamp(9px,calc(var(--bw) * .017),13px)}
 /* a square's name never spills out: at most 4 lines, the rest trimmed */
-.play .cell .t{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;line-height:1.12}
+.play .cell .t{-webkit-hyphens:auto;hyphens:auto;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;line-height:1.12}
 .play .cell.free .t{display:block;overflow:visible}
 @media (max-width:500px) and (max-height:700px){
   /* small phones: a readable full-width card matters more than fitting one screen */
@@ -501,7 +501,9 @@ body.screenmode .mast,body.screenmode footer,body.screenmode .lights{display:non
 .hosttop .panel{margin:0}
 .hosttop .recap-panel{display:flex;flex-direction:column;min-height:0}
 body.focus .hosttop .recap-panel{height:calc(100vh - var(--playTop,150px) - 10px);height:calc(100dvh - var(--playTop,150px) - 10px);min-height:440px}
-@media (max-width:899px){ body.focus .hosttop .recap-panel{height:auto;max-height:70vh} }
+@media (max-width:899px){ body.focus .hosttop .recap-panel{height:auto;max-height:70vh}
+  /* phones and tablets: the host panel grows to fit instead of squeezing into one screen */
+  body.focus #v-host .stage{height:auto;min-height:0;justify-content:flex-start} }
 /* Raffle Screen (#raffle): a metal briefcase for every registered name; the draw spotlights cases, then one opens */
 .rscreen{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;gap:1.4vh;
   padding:max(2.4vh,env(safe-area-inset-top,0px)) max(2.4vw,env(safe-area-inset-right,0px)) max(2.4vh,env(safe-area-inset-bottom,0px)) max(2.4vw,env(safe-area-inset-left,0px));
