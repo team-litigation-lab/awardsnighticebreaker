@@ -669,16 +669,16 @@ body.screenmode main{margin:0}
 .scr-brand{display:flex;align-items:center;gap:1vw}
 .scr-q{font-variant-numeric:tabular-nums;color:var(--ink)}
 .scr-q b{color:var(--gold-hi)}
-.scr-card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2.2vh;min-height:0;padding:2vh 2vw}
-.scr-card .ball{width:clamp(80px,12vh,170px);height:clamp(80px,12vh,170px);margin-top:3vh}
+.scr-card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2.2vh;min-height:0;padding:2vh 2vw;overflow:hidden}
+.scr-card .ball{width:clamp(56px,11vh,170px);height:clamp(56px,11vh,170px);margin-top:3vh;flex-shrink:0}
 .scr-card .ball svg{width:clamp(36px,5.6vh,80px);height:clamp(36px,5.6vh,80px)}
 .scr-card .ball::before{top:-14%;height:16%}
 .scr-card .ball::after{top:-25%;width:13%;height:13%;border-width:3px}
 .scr-to{font-family:var(--f-head);font-size:clamp(20px,2.6vw,44px);color:var(--gold);letter-spacing:.08em;text-transform:uppercase}
-.scr-to b{display:block;font-family:var(--f-script);font-weight:400;text-transform:none;letter-spacing:0;font-size:clamp(46px,7.5vw,140px);line-height:1.05;color:var(--gold-hi)}
+.scr-to b{display:block;font-family:var(--f-script);font-weight:400;text-transform:none;letter-spacing:0;font-size:clamp(34px,min(7.5vw,11vh),140px);text-wrap:balance;line-height:1.05;color:var(--gold-hi)}
 .scr-msg{margin:0;max-width:30ch;font-family:var(--f-head);font-weight:700;line-height:1.2;color:var(--ink);text-wrap:balance;overflow-wrap:anywhere}
-.scr-msg.s{font-size:clamp(28px,4.6vw,86px)}.scr-msg.m{font-size:clamp(24px,3.7vw,68px)}.scr-msg.l{font-size:clamp(20px,3vw,54px);max-width:36ch}
-.scr-from{font-size:clamp(18px,2.3vw,40px);color:var(--muted)}
+.scr-msg.s{font-size:clamp(22px,min(4.6vw,7.6vh),86px)}.scr-msg.m{font-size:clamp(20px,min(3.7vw,6vh),68px)}.scr-msg.l{font-size:clamp(17px,min(3vw,4.6vh),54px);max-width:40ch}
+.scr-from{font-size:clamp(16px,min(2.3vw,3.8vh),40px);color:var(--muted)}
 .scr-from b{color:var(--ink)}
 .scr-tag{font-family:var(--f-head);font-size:clamp(12px,1.3vw,22px);letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
 .scr-enter{animation:scrIn .9s cubic-bezier(.2,.8,.2,1)}
@@ -1585,7 +1585,7 @@ function renderRaffle(){
   const unit = raffleStyle !== "cases" ? ["capsule","capsules"] : ["case","cases"];
   document.getElementById("rsCount").innerHTML = `<b>${cases.length}</b> ${cases.length===1?unit[0]:unit[1]} · <b>${left}</b> still in the draw`;
   const db = document.getElementById("rsDraw"); db.hidden = !S.host; db.disabled = rsBusy || !left;
-  db.querySelector("span").textContent = rsBusy ? "Drawing…" : left ? "Draw a winner" : "Everyone has won";
+  db.querySelector("span").textContent = rsBusy ? "Drawing…" : left ? "Draw a winner" : raffleEntries().length ? "Everyone has won" : "No names yet";
   const ex = document.getElementById("rsExit"); ex.href = S.host ? "#host" : (myCard() ? "#card" : "#join");
   const sig = raffleStyle + ":" + cases.map(c=>c.uid+(c.won?"*":"")).join("|");
   if (sig === rsSig || rsBusy) return;   // nothing changed: leave the cases (and any animation) alone
@@ -1660,7 +1660,7 @@ function raffle(){
 }
 
 /* ---------- Actions ---------- */
-function saveGame(g, opts){ S.game = g; render(); return B.saveGame(g, opts).catch(e=>{ toast(e && e.code==="stale" ? "Another host screen changed the game just now. The screen has been updated: check it and tap again." : "That change did not save. Only the host can run the game."); return false; }); }
+function saveGame(g, opts){ S.game = g; render(); return B.saveGame(g, opts).catch(e=>{ toast(e && e.code==="stale" ? "Another host screen changed the game just now. The screen has been updated: check it and tap again." : e && (e.code==="unavailable"||e.code==="resource_exhausted") ? "No connection right now, so that change did not save. Check your internet and tap again." : "That change did not save. Only the host can run the game."); return false; }); }
 let markTimer = null;
 function toggleMark(p, el){
   const item = cardFor(S.me.card)[p];
@@ -1823,16 +1823,16 @@ function renderShout(){
 }
 
 /* ---------- Big screen: plays the queue in order, then replays recent ones ---------- */
-const SCR = {on:false, cur:null, replay:false, history:[], paused:false, timer:null, secs:10, lastAt:0, replayIdx:0, wake:null};
-try { SCR.lastAt = +localStorage.getItem("scrLastAt") || 0; SCR.secs = +localStorage.getItem("scrSecs") || 10; } catch(e){}
+const SCR = {on:false, cur:null, replay:false, history:[], paused:false, timer:null, secs:10, shown:new Set(), replayIdx:0, wake:null};
+try { SCR.shown = new Set(JSON.parse(localStorage.getItem("scrShown") || "[]")); SCR.secs = +localStorage.getItem("scrSecs") || 10; } catch(e){}
 document.getElementById("scrSpeed").value = String(SCR.secs);
-function scrSaveCursor(){ try { localStorage.setItem("scrLastAt", String(SCR.lastAt)); } catch(e){} }
-function scrQueue(){ return allShouts().filter(isVisible).filter(x => x.at > SCR.lastAt); }
+function scrSaveCursor(){ try { localStorage.setItem("scrShown", JSON.stringify([...SCR.shown].slice(-3000))); } catch(e){} }
+function scrQueue(){ return allShouts().filter(isVisible).filter(x => !SCR.shown.has(x.key)); }
 function scrSchedule(){ clearTimeout(SCR.timer); if (SCR.on && !SCR.paused) SCR.timer = setTimeout(scrAdvance, SCR.secs*1000); }
 function scrAdvance(){
   const q = scrQueue(); let next = q[0], replay = false;
   if (!next){ const vis = allShouts().filter(isVisible).slice(-15); if (vis.length){ next = vis[SCR.replayIdx++ % vis.length]; replay = true; } }
-  if (next && !replay){ SCR.lastAt = next.at; scrSaveCursor(); if (SCR.on) chime(); }
+  if (next && !replay){ SCR.shown.add(next.key); scrSaveCursor(); if (SCR.on) chime(); }
   if (SCR.cur) SCR.history.push(SCR.cur.key);
   scrShow(next||null, replay); scrSchedule();
 }
@@ -1868,7 +1868,7 @@ document.getElementById("scrNext").onclick = () => scrAdvance();
 document.getElementById("scrPrev").onclick = () => { const k = SCR.history.pop(); const x = k && allShouts().find(y=>y.key===k); if (x){ scrShow(x, true); scrSchedule(); } };
 document.getElementById("scrPause").onclick = e => { SCR.paused = !SCR.paused; e.target.textContent = SCR.paused ? "Play" : "Pause"; scrCounts(); scrSchedule(); };
 document.getElementById("scrSpeed").onchange = e => { SCR.secs = +e.target.value; try{localStorage.setItem("scrSecs", String(SCR.secs))}catch(x){} scrSchedule(); };
-document.getElementById("scrRestart").onclick = () => { SCR.lastAt = 0; scrSaveCursor(); scrAdvance(); toast("Replaying every shout-out from the start."); };
+document.getElementById("scrRestart").onclick = () => { SCR.shown.clear(); scrSaveCursor(); scrAdvance(); toast("Replaying every shout-out from the start."); };
 document.getElementById("scrFull").onclick = () => { const d = document.documentElement; const r = d.requestFullscreen && d.requestFullscreen(); if (r && r.catch) r.catch(()=>toast("Full screen is not available here. Share this tab or window instead.")); };
 (function(){ let t = null; const ctl = document.getElementById("scrCtl");
   const wake = () => { ctl.classList.remove("idle"); clearTimeout(t); t = setTimeout(()=>ctl.classList.add("idle"), 3000); };
@@ -2010,6 +2010,7 @@ function cloudBackend(){
     timer = setTimeout(sync, wait * (0.85 + Math.random()*0.3));
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden){ clearTimeout(timer); sync(); } });
+  addEventListener("online", () => { fails = 0; clearTimeout(timer); sync(); });
   async function act(op, payload){
     const j = await post("/api/act", {op, ...payload});
     if (!j.ok) throw {code:j.code||"error", message:j.message||""};

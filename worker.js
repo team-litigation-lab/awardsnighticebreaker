@@ -20,7 +20,7 @@ export default {
       if (url.pathname === "/api/ping") return json({ ok: true });
       if (url.pathname === "/api/stats") { await ensureSchema(env.DB); return json(await stats(env.DB)); }
       if (url.pathname === "/api/sync" && request.method === "POST") { await ensureSchema(env.DB); const b = await body(request); return json(await steady(() => sync(env.DB, b, env))); }
-      if (url.pathname === "/api/act" && request.method === "POST") { await ensureSchema(env.DB); const b = await body(request); return json(await steady(() => act(env.DB, b, env))); }
+      if (url.pathname === "/api/act" && request.method === "POST") { await ensureSchema(env.DB); const b = await body(request); b._ip = request.headers.get("cf-connecting-ip") || ""; return json(await steady(() => act(env.DB, b, env))); }
       if (url.pathname.startsWith("/api/")) return json({ ok: false, code: "not_found" }, 404);
     } catch (e) {
       if (e && e.code) return json({ ok: false, code: e.code, message: e.message || "" });
@@ -310,6 +310,9 @@ async function act(db, m, env) {
     case "saveShouts": {
       const name = str(m.name, 40), items = cleanShouts(m.items);
       if (!name) fail("invalid_argument", "Add your name.");
+      const prev = await db.prepare("SELECT data FROM shouts WHERE uid = ?").bind(uid).first(), old = {};
+      for (const it of (parse(prev && prev.data, { items: [] }).items || [])) old[it.id] = it.at;
+      let t = Date.now(); for (const it of items) it.at = old[it.id] || t++;   // new ones: server time, each a distinct moment
       await db.batch([db.prepare("INSERT OR REPLACE INTO shouts(uid, data) VALUES (?, ?)").bind(uid, JSON.stringify({ name, items, updatedAt: Date.now() })), bump(db, "shouts")]);
       return { ok: true };
     }
@@ -342,11 +345,18 @@ async function act(db, m, env) {
       tries.push(now); loginTries.set(uid, tries);
       if (pinOf(env).length < 4) fail("not_setup", "The host page is locked: no host PIN has been set up in Cloudflare yet.");
       // a cap on wrong PINs from ALL devices together (fresh device ids can't get around it): 20 per 10 minutes
-      const fr = await db.prepare("SELECT v FROM kv WHERE k = 'pinfails'").first(), f = parse(fr && fr.v, { t: 0, n: 0 });
-      const win = now - (f.t || 0) < 600000 ? f : { t: now, n: 0 };
-      if (win.n >= 20) fail("rate_limited", "Too many wrong PINs. Wait 10 minutes and try again.");
+      // wrong PINs are capped per network address (10 per 10 minutes) and overall (300 per 10 minutes), so a few
+      // curious guests can't lock the real host out, and fresh device ids can't be used to guess the PIN
+      const ipKey = "pinfails:" + (str(m._ip, 64) || "?");
+      const [ir, gr] = await db.batch([db.prepare("SELECT v FROM kv WHERE k = ?").bind(ipKey), db.prepare("SELECT v FROM kv WHERE k = 'pinfails'")]);
+      const win = r => { const f = parse(r.results[0] && r.results[0].v, { t: 0, n: 0 }); return now - (f.t || 0) < 600000 ? f : { t: now, n: 0 }; };
+      const wi = win(ir), wg = win(gr);
+      if (wi.n >= 10 || wg.n >= 300) fail("rate_limited", "Too many wrong PINs. Wait 10 minutes and try again.");
       if (!(await pinOk(pin, env))) {
-        await db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES ('pinfails', ?)").bind(JSON.stringify({ t: win.t, n: win.n + 1 })).run();
+        await db.batch([
+          db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES (?, ?)").bind(ipKey, JSON.stringify({ t: wi.t, n: wi.n + 1 })),
+          db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES ('pinfails', ?)").bind(JSON.stringify({ t: wg.t, n: wg.n + 1 })),
+        ]);
         fail("badpin", "That PIN is not right.");
       }
       await db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES (?, ?)").bind("host:" + uid, String(now)).run();
