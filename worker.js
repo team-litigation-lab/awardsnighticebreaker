@@ -66,7 +66,6 @@ async function ensureSchema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS shouts(uid TEXT PRIMARY KEY, data TEXT NOT NULL)"),
     // the raffle list: everyone who ever registered, kept even if they give back their card or the cards are cleared
     db.prepare("CREATE TABLE IF NOT EXISTS registry(uid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)"),
-    db.prepare("INSERT OR IGNORE INTO registry(uid, name, at) SELECT owner, name, at FROM cards"),
     db.prepare("INSERT OR IGNORE INTO vers(k,n) VALUES ('game',1),('cards',1),('shouts',1),('mod',1),('claims',1),('registry',1)"),
   ]);
   schemaReady = true;
@@ -148,10 +147,17 @@ async function identify(db, b) {
    Variables and Secrets). It can't be created or changed from the website, so no guest can claim the host page.
    Without the secret, nobody can sign in as host. */
 const pinOf = env => str(env && env.HOST_PIN, 40);
-async function isHost(db, pin, env) {
+async function pinOk(pin, env) {
   pin = str(pin, 40); const real = pinOf(env);
   if (!pin || real.length < 4) return false;
   return (await sha("vlb:" + pin)) === (await sha("vlb:" + real));   // compare digests, not the raw strings
+}
+/* Host = the right PIN AND a device that signed in on the (rate-limited) Host sign-in page.
+   So wrong PINs sent with ordinary requests reveal nothing and can't be used to guess the PIN. */
+async function isHost(db, pin, env, uid) {
+  if (!str(pin, 40) || !uid) return false;
+  const grant = await db.prepare("SELECT v FROM kv WHERE k = ?").bind("host:" + uid).first();
+  return !!grant && await pinOk(pin, env);
 }
 
 async function sync(db, b, env) {
@@ -166,7 +172,7 @@ async function sync(db, b, env) {
   if (!tokRow.results[0]) await identify(db, b);
   else if (tokRow.results[0].h !== await sha("tok:" + tok)) fail("auth", "This device id belongs to someone else.");
   const v = {}; for (const r of vers.results) v[r.k] = r.n;
-  const host = await isHost(db, b.pin, env);
+  const host = await isHost(db, b.pin, env, uid);
   const have = b.have && typeof b.have === "object" ? b.have : {};
   const out = { ok: true, v: {}, me: meRow.results[0] ? parse(meRow.results[0].data, null) : null, host, hostSet: pinOf(env).length >= 4 };
   const want = SECTIONS.filter(k => (!HOST_ONLY.has(k) || host) && have[k] !== v[k]);
@@ -187,7 +193,7 @@ async function stats(db) {
 const loginTries = new Map();
 async function act(db, m, env) {
   const uid = await identify(db, m);
-  const needHost = async () => { if (!(await isHost(db, m.pin, env))) fail("forbidden", "Only the host can do that."); };
+  const needHost = async () => { if (!(await isHost(db, m.pin, env, uid))) fail("forbidden", "Only the host can do that."); };
   switch (m.op) {
     case "newCard": {
       // A fresh card for the next round, only before its first draw; never the same number again right away.
@@ -283,14 +289,34 @@ async function act(db, m, env) {
     }
     case "saveGame": {
       await needHost();
-      const game = cleanGame(m.game);
-      await db.batch([db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES ('game', ?)").bind(JSON.stringify(game)), bump(db, "game", "claims")]);
-      return { ok: true };
+      const game = cleanGame(m.game), base = Number.isInteger(m.base) ? m.base : null;
+      const clear = m.reset ? [db.prepare("UPDATE players SET claimRound = 0, data = json_set(data, '$.bingo', json('null'), '$.claimRound', 0)")] : [];
+      if (base === null) {   // older pages: last write wins
+        await db.batch([db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES ('game', ?)").bind(JSON.stringify(game)), ...clear, bump(db, "game", "claims")]);
+        return { ok: true };
+      }
+      // Only if the game is still the version this screen was looking at (one transaction, so two host screens can't
+      // both win: the second gets "stale", reloads the game and the host taps again)
+      const r = await db.batch([
+        db.prepare("INSERT OR REPLACE INTO kv(k, v) SELECT 'game', ? WHERE (SELECT n FROM vers WHERE k = 'game') = ?").bind(JSON.stringify(game), base),
+        ...(clear.length ? [db.prepare("UPDATE players SET claimRound = 0, data = json_set(data, '$.bingo', json('null'), '$.claimRound', 0) WHERE (SELECT n FROM vers WHERE k = 'game') = ?").bind(base)] : []),
+        db.prepare("UPDATE vers SET n = n + 1 WHERE k = 'game' AND n = ?").bind(base),
+        bump(db, "claims"),
+        db.prepare("SELECT n FROM vers WHERE k = 'game'"),
+      ]);
+      if (!r[clear.length + 1].meta.changes) fail("stale", "The game just changed on another host screen. Check it and tap again.");
+      return { ok: true, v: r[r.length - 1].results[0].n };
     }
     case "saveShouts": {
       const name = str(m.name, 40), items = cleanShouts(m.items);
       if (!name) fail("invalid_argument", "Add your name.");
       await db.batch([db.prepare("INSERT OR REPLACE INTO shouts(uid, data) VALUES (?, ?)").bind(uid, JSON.stringify({ name, items, updatedAt: Date.now() })), bump(db, "shouts")]);
+      return { ok: true };
+    }
+    case "clearCards": {
+      // the host clears every Bingo card at once; the raffle list is untouched
+      await needHost();
+      await db.batch([db.prepare("DELETE FROM cards"), db.prepare("DELETE FROM players"), bump(db, "cards", "claims")]);
       return { ok: true };
     }
     case "unregister": {
@@ -315,7 +341,15 @@ async function act(db, m, env) {
       if (tries.length >= 6) fail("rate_limited", "Too many tries. Wait a minute and try again.");
       tries.push(now); loginTries.set(uid, tries);
       if (pinOf(env).length < 4) fail("not_setup", "The host page is locked: no host PIN has been set up in Cloudflare yet.");
-      if (!(await isHost(db, pin, env))) fail("badpin", "That PIN is not right.");
+      // a cap on wrong PINs from ALL devices together (fresh device ids can't get around it): 20 per 10 minutes
+      const fr = await db.prepare("SELECT v FROM kv WHERE k = 'pinfails'").first(), f = parse(fr && fr.v, { t: 0, n: 0 });
+      const win = now - (f.t || 0) < 600000 ? f : { t: now, n: 0 };
+      if (win.n >= 20) fail("rate_limited", "Too many wrong PINs. Wait 10 minutes and try again.");
+      if (!(await pinOk(pin, env))) {
+        await db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES ('pinfails', ?)").bind(JSON.stringify({ t: win.t, n: win.n + 1 })).run();
+        fail("badpin", "That PIN is not right.");
+      }
+      await db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES (?, ?)").bind("host:" + uid, String(now)).run();
       return { ok: true, claims: await readSection(db, "claims") };
     }
     default: fail("invalid_argument", "Unknown action.");

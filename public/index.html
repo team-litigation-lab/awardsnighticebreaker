@@ -295,8 +295,8 @@ body.focus main{margin-top:max(8px,1.2vh)}
 }
 
 /* ---------- One-screen host stage (for screen sharing) ---------- */
-body.focus #v-host .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1vh,12px);min-height:440px;
-  height:calc(100vh - var(--playTop,150px) - 10px);height:calc(100dvh - var(--playTop,150px) - 10px);padding-block:clamp(10px,2vh,24px)}
+body.focus #v-host .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1vh,12px);
+  min-height:max(440px,calc(100vh - var(--playTop,150px) - 10px));min-height:max(440px,calc(100dvh - var(--playTop,150px) - 10px));padding-block:clamp(10px,2vh,24px)}
 body.focus #v-host .stage .ball.xl{width:clamp(84px,17vh,180px);height:clamp(84px,17vh,180px);margin:clamp(14px,2.6vh,28px) auto 0}
 body.focus #v-host .stage .ball.xl svg{width:clamp(34px,6.4vh,66px);height:clamp(34px,6.4vh,66px)}
 body.focus #v-host .stage .ball.xl b{font-size:clamp(13px,1.8vh,20px)}
@@ -570,7 +570,7 @@ body.focus .hosttop .recap-panel{height:calc(100vh - var(--playTop,150px) - 10px
 .g-side h3 b{color:var(--gold-hi);font-size:1.3em}
 .g-names{display:flex;flex-direction:column;gap:.8vh;overflow:auto;min-height:0;flex:1 1 auto}
 .g-names>*,.g-side>h3{flex-shrink:0}   /* never squash a letter group: the list scrolls instead */
-.g-won{display:flex;flex-wrap:wrap;gap:.8vh .6vw;max-height:28vh;overflow:auto}
+.g-won{display:flex;flex-wrap:wrap;gap:.8vh .6vw;max-height:28vh;overflow:auto;flex-shrink:0}
 .g-won span{font-size:clamp(16px,2.4vh,30px);font-weight:800;border-radius:999px;padding:.4vh 1vw;background:var(--gold);color:#1b0c2c;border:2px solid var(--gold-hi)}
 /* alphabetical dropdowns with big bold names */
 .lgroup{border:1px solid var(--line-hi);border-radius:12px;background:rgba(21,9,35,.55)}
@@ -1080,7 +1080,7 @@ function updateSoundHint(){
   const v = location.hash.slice(1);
   h.hidden = !(bellsOn && !soundLive() && (v==="draws" || v==="screen" || v==="raffle"));
 }
-function tone(ac, f, t0, dur, type, vol, out){ const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.value=f;
+function tone(ac, f, t0, dur, type, vol, out){ const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.value=Math.min(f, ac.sampleRate/2 - 200);
   g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol,t0+.01); g.gain.exponentialRampToValueAtTime(.0001,t0+dur); o.connect(g).connect(out||ac.destination); o.start(t0); o.stop(t0+dur+.05); }
 /* A struck bell: a few inharmonic partials that ring out, like a real handbell */
 function bell(ac, out, f, t, dur, vol){
@@ -1219,6 +1219,7 @@ function renderBanner(){
     else {
       burst(); fanfare();
       if (v==="host" || v==="draws" || v==="screen" || v==="raffle" || v==="rafflehost") celebrate(fresh);   // the host's and the shared screens
+      else { const mine = fresh.filter(x => x.uid === S.uid); if (mine.length) celebrate(mine); }   // a winner sees it on their own phone
     }
   }
   if (S.mode!=="loading") seenWinners = w.length;
@@ -1283,6 +1284,8 @@ function cellHtml(item,i,cls){
   const len = t.length > 31 ? " xl" : t.length > 20 ? " l" : "";   /* longer names get a smaller size so they fit whole */
   return `<button type="button" class="cell ${cls}${len}" data-p="${i}" aria-pressed="${cls.includes("marked")}"><i data-lucide="${ICONS[item]}" class="ic"></i><span class="t">${esc(t)}</span>${d?`<span class="d">${esc(d)}</span>`:""}</button>`;
 }
+let calledOpen = false;
+document.addEventListener("toggle", e => { if (e.target && e.target.id === "calledBox") calledOpen = e.target.open; }, true);
 function renderCard(){
   const el = document.getElementById("v-card"), me = S.me;
   if (!myCard()){
@@ -1326,7 +1329,7 @@ function renderCard(){
     <div class="p-called">${recapHtml(false, true)}</div>
   </div>
   <div class="below">
-    <details class="port-only"><summary>Called so far (${S.game.called.length} of ${ITEMS.length})</summary><div class="chips">${calledChips}</div></details>
+    <details class="port-only" id="calledBox"${calledOpen?" open":""}><summary>Called so far (${S.game.called.length} of ${ITEMS.length})</summary><div class="chips">${calledChips}</div></details>
     <div class="row" style="justify-content:center;margin-top:14px">${canSwap?`<button class="btn primary" id="newCardBtn">Get a new card</button>`:`<span class="empty">You can get a new card when the host starts a new round, before the first draw.</span>`}</div>
   </div>`;
   el.querySelectorAll("button.cell").forEach(c => c.onclick = () => toggleMark(+c.dataset.p, c));
@@ -1427,20 +1430,22 @@ function renderHost(){
       <div class="panel"><h3>Event settings</h3>
         <div class="row"><label for="deckSel" style="margin:0">Card limit</label><select id="deckSel">${DECK_SIZES.map(s=>`<option value="${s}"${s===(g.deck||DEFAULT_DECK)?" selected":""}>${s}</option>`).join("")}</select></div>
         <div class="row" style="margin-top:14px"><button class="btn danger" id="hReset">Reset calls and winners</button><button class="btn danger" id="hClear">Clear every card</button></div>
-        <p class="sub" style="margin-top:10px;font-size:13px">Resetting keeps everyone's cards. Clearing cards makes guests register again, but keeps their names on the raffle list. Clear the raffle list only when starting a brand-new event.</p></div>
+        <p class="sub" style="margin-top:10px;font-size:13px">Resetting keeps everyone's cards and the raffle winners, and clears all Bingo claims. Clearing cards makes guests register again, but keeps their names on the raffle list. Clear the raffle list only when starting a brand-new event.</p></div>
     </div>`;
   document.getElementById("hNext").onclick = () => { if (Date.now() < drawLock) return; drawLock = Date.now() + 900; const left=ITEMS.map((_,i)=>i).filter(i=>!g.called.includes(i)); if(!left.length) return;
     saveGame({...g, called:[...g.called, left[Math.floor(Math.random()*left.length)]]}); };
   document.getElementById("hUndo").onclick = () => saveGame({...g, called:g.called.slice(0,-1)});
   armButton(document.getElementById("hRound"), `Tap again to start round ${g.round+1}`, () => saveGame({...g, round:g.round+1, called:[], ...nextPattern(g)}));
   const ps = document.getElementById("patSel"); if (ps) ps.onchange = e => saveGame({...S.game, pattern:e.target.value, used:[...new Set([...(S.game.used||[]).filter(k=>k!==S.game.pattern), e.target.value])]});
-  armButton(document.getElementById("hReset"), "Tap again to reset", () => saveGame({...g, round:1, called:[], winners:[], pattern:"line", used:["line"]}));
-  armButton(document.getElementById("hClear"), "Tap again to clear all", async () => { for (const [no,c] of Object.entries(S.cards)) await B.release(+no, c.owner); toast("Every registration has been cleared."); });
+  armButton(document.getElementById("hReset"), "Tap again to reset", () => saveGame({...g, round:1, called:[], winners:(g.winners||[]).filter(w=>w.kind==="raffle"), pattern:"line", used:["line"]}, {reset:true}));
+  armButton(document.getElementById("hClear"), "Tap again to clear all", async () => { toast("Clearing every card…"); if (B.clearCards){ await B.clearCards(); S.cards = {}; S.players = {}; render(); } else { for (const [no,c] of Object.entries(S.cards)) await B.release(+no, c.owner); } toast("Every card has been cleared. The raffle list is kept."); });
   document.getElementById("deckSel").onchange = e => saveGame({...S.game, deck:+e.target.value});
   el.querySelectorAll("[data-confirm]").forEach(b=>b.onclick=()=>{const id=b.dataset.confirm,p=S.players[id];
     if (roundWinner()) return toast("This round already has its winner.");
-    saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"bingo",uid:id,name:p.name,card:p.card,round:S.game.round,at:Date.now()}]});
-    B.patchPlayer(id,{bingo:{...p.bingo,status:"confirmed"}});});
+    const before = S.game;
+    B.saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"bingo",uid:id,name:p.name,card:p.card,round:S.game.round,at:Date.now()}]})
+      .then(()=>{ B.patchPlayer(id,{bingo:{...p.bingo,status:"confirmed"}}); },
+            e=>{ toast(e && e.code==="stale" ? "Another host screen changed the game just now. Check the claims and tap again." : "That did not save. Tap Confirm again."); if (S.game===before) render(); });});
   el.querySelectorAll("[data-dismiss]").forEach(b=>b.onclick=()=>{const id=b.dataset.dismiss,p=S.players[id];B.patchPlayer(id,{bingo:{...p.bingo,status:"dismissed"}});});
   el.querySelectorAll("[data-release]").forEach(b=>armButton(b,"Confirm",()=>B.release(+b.dataset.release,b.dataset.owner)));
 }
@@ -1451,15 +1456,19 @@ function raffleEntries(){
   if (S.registry) return Object.entries(S.registry).map(([uid, r]) => ({uid, name:r.name, at:r.at||0}));
   return Object.values(S.cards).filter(c => c.owner).map(c => ({uid:c.owner, name:c.name}));   // claude.ai link / preview
 }
+const nameKey = n => String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 function rafflePool(){
-  const won = new Set((S.game.winners||[]).filter(w=>w.kind==="raffle").map(w=>w.uid));
-  return raffleEntries().filter(e => !won.has(e.uid));
+  const wins = (S.game.winners||[]).filter(w=>w.kind==="raffle");
+  const won = new Set(wins.map(w=>w.uid)), wonNames = new Set(wins.map(w=>nameKey(w.name))), seen = new Set();
+  // the same name from two devices (phone + laptop) is one person with one chance
+  return raffleEntries().slice().sort((a,b)=>(a.at||0)-(b.at||0)).filter(e => {
+    const k = nameKey(e.name); if (won.has(e.uid) || wonNames.has(k) || seen.has(k)) return false; seen.add(k); return true; });
 }
 /* Long name lists as alphabetical dropdowns ("A – C · 18 names"), big bold names inside.
    Which groups are open is remembered, so a screen update doesn't close them. */
 const openGroups = new Set();
 function letterGroups(list, target){
-  const by = {}; list.forEach(e => { const L = (e.name.trim()[0] || "#").toUpperCase(); const k = /[A-Z]/.test(L) ? L : "#"; (by[k] = by[k] || []).push(e); });
+  const by = {}; list.forEach(e => { const L = (e.name.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"")[0] || "#").toUpperCase(); const k = /[A-Z]/.test(L) ? L : "#"; (by[k] = by[k] || []).push(e); });
   const letters = Object.keys(by).sort((a,b)=> a==="#" ? 1 : b==="#" ? -1 : a.localeCompare(b));
   const groups = []; let cur = null;
   for (const L of letters){ if (!cur || cur.items.length >= target){ cur = {from:L, to:L, items:[]}; groups.push(cur); } cur.to = L; cur.items.push(...by[L]); }
@@ -1489,7 +1498,7 @@ function renderRaffleHost(){
       <div class="panel rafflepage"><h2>Raffle</h2><p class="sub">Draws one name at random from <b>everyone who registered</b>, Bingo winners included. Names stay on the list even if someone gives back their card. People who already won a raffle prize are skipped.</p>
         <div class="raffle-count"><b>${raffleEntries().length}</b> ${raffleEntries().length===1?"name":"names"} on the raffle list · <b>${rafflePool().length}</b> still eligible</div>
         <div class="raffle-name" id="raffleName">&nbsp;</div>
-        <div class="row" style="justify-content:center"><button class="btn primary" id="hRaffle"${rafflePool().length?"":" disabled"}>Draw a raffle winner</button>
+        <div class="row" style="justify-content:center"><button class="btn primary" id="hRaffle"${rafflePool().length&&!hostRaffling?"":" disabled"}>Draw a raffle winner</button>
           <a class="btn ghost" href="#raffle" style="text-decoration:none">Open the Raffle Screen (capsule machine) to share in Meet</a></div>
         ${raffleListHtml()}</div>
       <div class="panel"><h3>Raffle winners</h3>${rw.length?`<ul class="list">${rw.slice().reverse().map((w,i)=>`<li><span class="rank">#${rw.length-i}</span><span class="nm">${esc(w.name)}</span></li>`).join("")}</ul>`:`<p class="empty">Raffle winners will be listed here.</p>`}
@@ -1540,13 +1549,15 @@ function renderGacha(cases){
     <div class="g-side">
       ${won.length?`<h3>Winners <b>${won.length}</b></h3><div class="g-won">${won.slice().reverse().map(c=>`<span>${esc(c.name)}</span>`).join("")}</div>`:""}
       <h3>In the machine <b>${inDraw.length}</b></h3>
-      <div class="g-names">${dropdownsHtml("screen", inDraw, c=>`<span class="lgname">${esc(c.name)}</span>`, 18) || '<p class="empty">Names appear here as guests register.</p>'}</div></div>`;
+      <div class="g-names">${dropdownsHtml("screen", inDraw, c=>`<span class="lgname">${esc(c.name)}</span>`, 18) || `<p class="empty">${raffleEntries().length ? "Everyone has won a prize!" : "Names appear here as guests register."}</p>`}</div></div>`;
 }
+/* without the animation, still a pause before the next draw so a held Space bar can't draw a stream of winners */
+function quietLock(){ rsBusy = true; renderRaffle(); setTimeout(() => { rsBusy = false; rsSig = ""; renderRaffle(); }, 2500); }
 /* Crank turns, capsules tumble, one rolls out, grows and pops open with the winner's name */
 function gachaReveal(w){
-  rsHold.add(w.uid); rsSig = ""; renderRaffle();
+  rsBusy = false; rsHold.add(w.uid); rsSig = ""; renderRaffle();   // (the press's short lock hands over to the reveal)
   const dome = document.getElementById("gDome"), crank = document.getElementById("gCrank"), chute = document.getElementById("gChute");
-  if (!dome || matchMedia("(prefers-reduced-motion: reduce)").matches){ rsHold.delete(w.uid); rsSig = ""; burst(); fanfare(); celebrate([w]); render(); return; }
+  if (!dome || matchMedia("(prefers-reduced-motion: reduce)").matches){ rsHold.delete(w.uid); rsSig = ""; burst(); fanfare(); celebrate([w]); render(); quietLock(); return; }
   rsBusy = true;
   const color = CAP_COLORS[hashOf(w.uid) % CAP_COLORS.length], ac = bellsOn ? audio() : null, out = ac ? bus(ac) : null;
   dome.classList.add("shaking"); crank.classList.add("turn");
@@ -1589,11 +1600,11 @@ addEventListener("resize", () => { if (currentView()==="raffle" && raffleStyle==
 /* Spotlight hops across the cases, slowing down, lands on the winner, and the case opens */
 function raffleReveal(w){
   if (raffleStyle !== "cases") return gachaReveal(w);
-  rsHold.add(w.uid);
+  rsBusy = false; rsHold.add(w.uid);
   renderRaffle();
   const box = document.getElementById("rsCases"), all = [...box.querySelectorAll(".case")];
   const target = all.find(el => el.dataset.uid === w.uid), pool = all.filter(el => !el.classList.contains("won"));
-  if (!target || matchMedia("(prefers-reduced-motion: reduce)").matches){ rsHold.delete(w.uid); rsSig = ""; burst(); fanfare(); celebrate([w]); return; }
+  if (!target || matchMedia("(prefers-reduced-motion: reduce)").matches){ rsHold.delete(w.uid); rsSig = ""; burst(); fanfare(); celebrate([w]); quietLock(); return; }
   rsBusy = true;
   const steps = Math.min(26, 10 + pool.length), ac = bellsOn ? audio() : null, out = ac ? bus(ac) : null;
   let i = 0, prev = null;
@@ -1617,9 +1628,10 @@ function raffleReveal(w){
 function raffleDraw(){
   if (!S.host || rsBusy) return;
   unlockSound();
-  const db = document.getElementById("rsDraw"); if (db) { db.disabled = true; db.querySelector("span").textContent = "Drawing…"; }
   const pool = rafflePool();
   if (!pool.length) return toast(raffleEntries().length ? "Everyone on the raffle list has already won a prize." : "Nobody has registered yet.");
+  const db = document.getElementById("rsDraw"); if (db) { db.disabled = true; db.querySelector("span").textContent = "Drawing…"; }
+  rsBusy = true; setTimeout(() => { if (rsBusy && !rsHold.size) { rsBusy = false; renderRaffle(); } }, 2500);   // one draw per press, even without the animation
   const e = pool[Math.floor(Math.random()*pool.length)];
   saveGame({...S.game, winners:[...(S.game.winners||[]), {kind:"raffle", uid:e.uid, name:e.name, round:S.game.round, at:Date.now()}]});
 }
@@ -1630,23 +1642,25 @@ document.addEventListener("keydown", e => { if (currentView()==="raffle" && (e.k
   const wake = () => { els.forEach(x=>x.classList.remove("idle")); clearTimeout(t); t = setTimeout(()=>els.forEach(x=>x.classList.add("idle")), 2500); };
   ["mousemove","touchstart"].forEach(ev => document.addEventListener(ev, () => { if (currentView()==="raffle") wake(); }, {passive:true}));
   wake(); })();
+let hostRaffling = false;
 function raffle(){
+  if (hostRaffling) return;
   const pool = rafflePool().map(e => [String((Object.entries(S.cards).find(([,c])=>c.owner===e.uid)||[0])[0]), {owner:e.uid, name:e.name}]);
   if (!pool.length){ toast(raffleEntries().length ? "Everyone on the raffle list has already won a prize." : "Nobody has registered yet."); return; }
   const pick = pool[Math.floor(Math.random()*pool.length)];
-  const btn = document.getElementById("hRaffle"); btn.disabled = true;
+  const btn = document.getElementById("hRaffle"); btn.disabled = true; hostRaffling = true;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let t = 0; const spin = () => {
     raffleSpin = pool[Math.floor(Math.random()*pool.length)][1].name;
     const el = document.getElementById("raffleName"); if (el) el.textContent = raffleSpin;
     if ((t += 1) < (reduce?1:22)) setTimeout(spin, 60 + t*6);
     else { raffleSpin = pick[1].name; const e2=document.getElementById("raffleName"); if(e2) e2.textContent=raffleSpin;
-      saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"raffle",uid:pick[1].owner,name:pick[1].name,round:S.game.round,at:Date.now()}]}); }
+      Promise.resolve(saveGame({...S.game, winners:[...(S.game.winners||[]),{kind:"raffle",uid:pick[1].owner,name:pick[1].name,round:S.game.round,at:Date.now()}]})).finally(()=>{ hostRaffling = false; render(); }); }
   }; spin();
 }
 
 /* ---------- Actions ---------- */
-function saveGame(g){ S.game = g; render(); B.saveGame(g).catch(()=>toast("That change did not save. Only the host can run the game.")); }
+function saveGame(g, opts){ S.game = g; render(); return B.saveGame(g, opts).catch(e=>{ toast(e && e.code==="stale" ? "Another host screen changed the game just now. The screen has been updated: check it and tap again." : "That change did not save. Only the host can run the game."); return false; }); }
 let markTimer = null;
 function toggleMark(p, el){
   const item = cardFor(S.me.card)[p];
@@ -1787,7 +1801,7 @@ function renderShout(){
   const all = allShouts(), vis = all.filter(isVisible);
   const counts = {}; vis.forEach(x => counts[x.from] = (counts[x.from]||0)+1);
   const top = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  document.getElementById("shStats").innerHTML = `<span><b>${vis.length}</b> shout-outs</span><span><b>${Object.keys(counts).length}</b> cheerleaders</span>` +
+  document.getElementById("shStats").innerHTML = `<span><b>${vis.length}</b> shout-out${vis.length===1?"":"s"}</span><span><b>${Object.keys(counts).length}</b> cheerleader${Object.keys(counts).length===1?"":"s"}</span>` +
     (top.length ? top.map(([n,c],i)=>`<span>${i===0?"Top cheerleader":"#"+(i+1)}: <b>${esc(n)}</b> (${c})</span>`).join("") : "");
   const feed = all.filter(x => isVisible(x) || x.uid===S.uid || S.host).filter(x => S.host || !isHidden(x)).slice(-40).reverse();
   document.getElementById("shFeed").innerHTML = feed.length ? feed.map(x => {
@@ -1946,6 +1960,7 @@ function cloudBackend(){
      sending the version it holds of each part; actions go to /api/act and trigger an immediate check. */
   const notice = document.getElementById("notice");
   let have = {}, fails = 0, timer = null, inflight = false, again = false;
+  let gameSeen = false, gameBase = null, savingGame = 0, gameChain = Promise.resolve();   // host saves: one at a time, from a known version
   const slow = setTimeout(()=>{ if (S.mode==="cloud" && !S.cardsLoaded) notice.textContent = "Can't reach the game yet. Check your connection; the page keeps trying."; }, 10000);
   async function post(path, payload){
     const ctl = new AbortController(), t = setTimeout(()=>ctl.abort(), 12000);
@@ -1967,7 +1982,8 @@ function cloudBackend(){
       const before = JSON.stringify([have, S.me, S.host, S.hostSet, S.cardsLoaded]);
       fails = 0; clearTimeout(slow);
       if (/^(Reconnecting|Can't reach)/.test(notice.textContent)) notice.textContent = "";
-      if ("game" in j) S.game = normGame(j.game);
+      if ("game" in j && !savingGame){ S.game = normGame(j.game); gameBase = j.v && j.v.game;
+        if (!gameSeen){ gameSeen = true; seenWinners = (S.game.winners||[]).length; } }   // first load: these winners are not news
       if ("cards" in j) S.cards = j.cards || {};
       if ("shouts" in j) S.shouts = j.shouts || {};
       if ("mod" in j) S.mod = j.mod || {hidden:[], approved:[], requireApproval:false};
@@ -1976,6 +1992,7 @@ function cloudBackend(){
       if (Date.now() > (S.meDirtyUntil||0)) S.me = j.me;   // don't undo a tap that is still being saved
       S.host = !!j.host && !!hostPin(); S.hostSet = !!j.hostSet; S.cardsLoaded = true;
       have = j.v || {};
+      if (savingGame) delete have.game;   // a host save is on its way: fetch the game again once it lands
       if (JSON.stringify([have, S.me, S.host, S.hostSet, S.cardsLoaded]) !== before) render();   // nothing new: leave the screen alone
     } catch(e){
       fails++;
@@ -2001,7 +2018,21 @@ function cloudBackend(){
   }
   sync();
   return {
-    saveGame: g => retry(() => act("saveGame", {game:g})),
+    saveGame(g, opts){
+      savingGame++;
+      const run = async () => {
+        try {
+          const j = await retry(() => act("saveGame", {game:g, base:gameBase, reset:!!(opts && opts.reset)}));
+          if (Number.isInteger(j.v)) gameBase = j.v;
+          return j;
+        } catch(e){
+          if (e && e.code==="stale"){ gameChain = Promise.resolve(); delete have.game; }   // reload the real game
+          throw e;
+        } finally { if (--savingGame===0){ delete have.game; clearTimeout(timer); setTimeout(sync, 40); } }
+      };
+      return (gameChain = gameChain.then(run, run));
+    },
+    clearCards: () => retry(() => act("clearCards", {})),
     async claim(no, name){ const j = await act("claim", {no, name}); S.me = j.me; S.cards[no] = {owner:S.uid, name}; },
     async join(name){ const j = await act("join", {name}); S.me = j.me; S.cards[j.me.card] = {owner:S.uid, name}; return j.me.card; },
     async newCard(){ const old = S.me && S.me.card; const j = await act("newCard", {}); if (old) delete S.cards[old]; S.me = j.me; S.cards[j.me.card] = {owner:S.uid, name:j.me.name}; return j.me.card; },
